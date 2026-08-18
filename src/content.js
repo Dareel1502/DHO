@@ -26,7 +26,7 @@ import certGraduationImg from "./assets/cert-graduation.jpg";
 export const profile = {
   name: "Daryl Hans Ocao",
   handle: "daryl.ocao",
-  role: "Web & Funnel Designer",
+  role: "GHL Expert | Web & Funnel Designer | Automation Specialist",
   tagline: "engineering growth for businesses",
   headline:
     "I build the systems that help your business attract, convert, and keep more customers.",
