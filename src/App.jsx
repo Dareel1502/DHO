@@ -2,16 +2,17 @@ import { ContactModalProvider } from "./context/ContactModalContext";
 import Nav from "./components/Nav";
 import Hero from "./components/Hero";
 import Stats from "./components/Stats";
-import About from "./components/About";
-import Experience from "./components/Experience";
-import Services from "./components/Services";
 import Work from "./components/Work";
-import Certificates from "./components/Certificates";
+import Services from "./components/Services";
+import Experience from "./components/Experience";
 import Testimonials from "./components/Testimonials";
+import Certificates from "./components/Certificates";
+import About from "./components/About";
 import Contact from "./components/Contact";
 import Footer from "./components/Footer";
 import ContactModal from "./components/ContactModal";
 import AIChat from "./components/AIChat";
+import PortfolioBot from "./components/PortfolioBot";
 
 export default function App() {
   return (
@@ -22,12 +23,12 @@ export default function App() {
           <main>
             <Hero />
             <Stats />
-            <About />
-            <Experience />
-            <Services />
             <Work />
-            <Certificates />
+            <Services />
+            <Experience />
             <Testimonials />
+            <Certificates />
+            <About />
             <Contact />
           </main>
           <Footer />
@@ -35,6 +36,7 @@ export default function App() {
       </div>
       <ContactModal />
       <AIChat />
+      <PortfolioBot />
     </ContactModalProvider>
   );
 }

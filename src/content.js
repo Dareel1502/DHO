@@ -1,21 +1,5 @@
 // All editable copy/data for the site lives here.
 
-// Project thumbnail images — place the matching files in src/assets
-import dogGroomImg from "./assets/dog-groom.jpg";
-import realStateImg from "./assets/real-state-houses.jpg";
-import aircoImg from "./assets/airco.jpg";
-import averyLaneImg from "./assets/avery-lane.jpg";
-import roofingImg from "./assets/high-quality-roofing.jpg";
-import wellbeingImg from "./assets/veterans-wellbeing.jpg";
-import lopezLawnImg from "./assets/lopez-lawn.jpg";
-import fitnessImg from "./assets/foundation-fitness.jpg";
-import gbConstructionImg from "./assets/gb-construction.jpg";
-import respoAppImg from "./assets/respo-app.png";
-import acquiroImg from "./assets/acquiro.png";
-import leadGenAutomationImg from "./assets/lead-gen-automation.png";
-import categorizedWebsiteAutomationImg from "./assets/categorized-website-automation.png";
-import websiteAutomationGenerationImg from "./assets/website-automation-generation.png";
-
 // Certificate images — place matching files in src/assets
 import certInfoManagementImg from "./assets/cert-information-management.png";
 import certResearchRepImg from "./assets/cert-research-representative.jpg";
@@ -26,273 +10,282 @@ import certGraduationImg from "./assets/cert-graduation.jpg";
 export const profile = {
   name: "Daryl Hans Ocao",
   handle: "daryl.ocao",
-  role: "GHL Expert | Web & Funnel Designer | Automation Specialist",
-  tagline: "engineering growth for businesses",
+  role: "Software Engineer | Web Developer | Automation Specialist",
+  tagline: "engineering scalable web architectures & growth systems",
   headline:
-    "I build the systems that help your business attract, convert, and keep more customers.",
+    "I engineer high-converting websites, multi-location SEO architectures, and automated lead-capture systems.",
   focus:
-    "Lead generation, high-converting websites & funnels, SEO, and GoHighLevel automations — working together to bring in more leads, fill your calendar, and keep your business running smoothly while you focus on what you do best.",
+    "Full-stack web development, responsive UI/UX, local SEO infrastructure, and GoHighLevel CRM automations — working together to attract qualified traffic, convert visitors, and streamline client operations.",
   email: "psync15@gmail.com",
   phone: "+63 938 4247 715",
   phoneSms: "sms:09384247715",
   facebook: "https://www.facebook.com/DarylHansOcao",
   instagram: "https://www.instagram.com/dryl.hns/",
   telegram: "https://web.telegram.org/k/",
-  // Calendly booking link — used by the "Book a call" button on the hero section
   calendlyUrl: "https://calendly.com/psync15/30min",
-  // Get a free key at https://web3forms.com (takes ~1 minute, no account needed)
-  // Paste it below to make the contact form actually deliver to your email.
   web3formsAccessKey: import.meta.env.VITE_WEB3FORMS_ACCESS_KEY,
-  // Place Daryl_Hans_Ocao_Resume.pdf (renamed resume.pdf) inside the /public folder
-  // so this path resolves correctly — no import needed for files in /public.
   resumeUrl: "/resume.pdf",
 };
 
 export const capabilities = [
-  "Lead Generation",
-  "High-Converting Funnels",
-  "SEO",
-  "Automation",
-  "Booking Systems",
+  "Web Development",
+  "Frontend Architecture",
+  "Multi-Location SEO",
+  "CRM Automation",
+  "A2P 10DLC Systems",
 ];
 
 export const stats = [
-  { value: "30+", label: "Completed Projects" },
-  { value: "100%", label: "Satisfaction" },
-  { value: "24/7", label: "Support & Assistance" },
+  { value: "4+", label: "Years Experience" },
+  { value: "50+", label: "Completed Projects" },
+  { value: "100%", label: "Client Satisfaction" },
 ];
 
 export const about = {
   intro:
-    "I'm a passionate web & funnel designer who always aims to do things right.",
+    "I'm a Software Engineer and Web Developer with 4+ years of experience building fast, reliable web systems.",
   overview:
-    "I design high-converting websites and funnels in GoHighLevel (GHL) that help businesses strengthen their online presence and drive engagement. My approach focuses on modern, responsive design, seamless user experience, and visually compelling layouts that capture attention and convert visitors into customers.",
+    "I design and engineer high-converting websites, multi-location SEO platforms, and automated lead pipelines that help businesses strengthen their online presence and scale customer acquisition. My approach pairs clean, responsive UI with resilient backend automation.",
   competencies:
-    "My expertise spans funnel strategy, landing page design, UI/UX optimization, branding, lead capture, and conversion-focused web development — creating smooth, automated workflows that guide users from discovery to action.",
+    "My core expertise spans frontend engineering, multi-city SEO architecture, structured JSON-LD schema, UI/UX optimization, DNS/SSL migrations, and CRM webhook automation — guiding visitors smoothly from discovery to booked action.",
   stackIntro:
-    "I leverage a versatile toolkit to build professional, high-performing digital experiences — from funnels and CRM integration to branded visuals and responsive design.",
+    "I leverage a modern web and automation toolkit to deliver fast, production-grade digital experiences — from custom React/JavaScript interfaces to compliant CRM pipelines.",
 };
 
 export const techStack = [
+  "React & JavaScript",
+  "Tailwind CSS",
+  "HTML5 / CSS3",
   "GoHighLevel (GHL)",
-  "Canva",
-  "Dribbble",
-  "Responsive Design",
-  "Media Editing",
-  "Modern Web Technologies",
+  "Local SEO & JSON-LD",
+  "Webhooks & A2P SMS",
 ];
 
 export const servicesIntro =
-  "Specialized solutions designed to automate processes, streamline operations, and build powerful web applications that drive your business forward.";
+  "End-to-end web engineering and workflow automation built for speed, search visibility, and measurable lead conversion.";
 
 export const services = [
   {
-    name: "Process Automation",
+    name: "Full-Stack Web Development & UI Architecture",
     description:
-      "Transform manual workflows into efficient automated systems that save time, reduce errors, and boost productivity.",
+      "Responsive, high-speed multi-page websites and custom React/JavaScript interfaces engineered for clean UX, accessibility, and Core Web Vitals.",
     items: [
-      "Workflow Automation",
-      "Task Automation",
-      "Process Optimization",
-      "Custom Scripting",
+      "React & JavaScript",
+      "Tailwind CSS",
+      "Responsive UI/UX",
+      "GHL Custom Builds",
     ],
   },
   {
-    name: "Scheduling Systems",
+    name: "Programmatic Local SEO & Technical Infrastructure",
     description:
-      "Intelligent calendar and scheduling solutions that streamline appointments and resource management.",
+      "Scalable city-specific service architectures, structured JSON-LD schema markup, XML sitemaps, GA4 telemetry, and zero-downtime DNS migrations.",
     items: [
-      "Appointment Scheduling",
-      "Resource Management",
-      "Calendar Integration",
-      "Automated Reminders",
+      "Multi-City Page Systems",
+      "JSON-LD Schema",
+      "GA4 & Tagging",
+      "Cloudflare & DNS",
     ],
   },
   {
-    name: "Web & Funnel Design",
+    name: "CRM Automation & A2P 10DLC Messaging Systems",
     description:
-      "Modern GHL websites and funnels that engage users, strengthen branding, and drive consistent high-conversion results.",
+      "Backend webhook pipelines, automated lead routing, carrier-compliant SMS opt-in architecture, and AI-assisted appointment booking workflows.",
     items: [
-      "Responsive Layouts",
-      "Visual Design & Branding",
-      "Light Media Editing",
-      "GHL Website & Funnel Design",
+      "Inbound Webhooks",
+      "A2P 10DLC Compliance",
+      "SMS/Email Pipelines",
+      "Booking Automation",
     ],
   },
 ];
 
-// category: "Website" | "Automation" | "Other"
-// `image` is optional — omit it to fall back to the placeholder icon card.
-// `year` shows on the compact card; edit these to the real year for each project.
+// category: "Multi-Location SEO" | "Service & Trades" | "Consulting & Auto"
 export const projects = [
   {
-    category: "Website",
-    name: "GB Construction & Outdoors",
-    year: "2024",
+    name: "Culbert Plumbing",
+    domain: "culbertplumbingllc.net",
+    link: "https://culbertplumbingllc.net",
+    category: "Multi-Location SEO",
+    tagline: "Multi-City Service Architecture & 24/7 Emergency Lead Routing",
+    stack: [
+      "HTML/CSS/JS",
+      "Programmatic Local Pages",
+      "Schema JSON-LD",
+      "SMS Consent",
+    ],
     description:
-      "Construction & outdoor services website with bold hero & trust elements.",
-    link: "https://gbconstructionandoutdoors.com/home",
-    image: gbConstructionImg,
+      "Engineered a scalable local SEO architecture covering 15+ Alabama municipalities with dedicated service-area landing pages, A2P-compliant quote forms, and fast mobile emergency call routing.",
   },
   {
-    category: "Website",
-    name: "Foundation Fitness",
-    year: "2024",
+    name: "Riteway Title Pawn",
+    domain: "ritewaytitlepawn.com",
+    link: "https://ritewaytitlepawn.com",
+    category: "Multi-Location SEO",
+    tagline: "21-City Regional Web Platform & Instant Offer Funnel",
+    stack: [
+      "Multi-City Routing",
+      "Structured Data",
+      "Conversion Forms",
+      "Responsive UI",
+    ],
     description:
-      "Modern fitness studio landing page with class schedules & trainer profiles.",
-    link: "https://sites.leadconnectorhq.com/preview/nYVdRyrD8wYnDV5GBSJo",
-    image: fitnessImg,
+      "Built a multi-location web platform serving 21 cities across Alabama, featuring city-specific landing architecture, streamlined vehicle-offer intake flows, and clear compliance disclosures.",
   },
   {
-    category: "Website",
-    name: "Lopez Lawn Care",
-    year: "2024",
+    name: "True Voltage Electrical",
+    domain: "truevoltageal.com",
+    link: "https://truevoltageal.com",
+    category: "Multi-Location SEO",
+    tagline: "Residential & Commercial Electrical Web Platform",
+    stack: [
+      "Component UI",
+      "Local SEO Pages",
+      "A2P Lead Capture",
+      "Performance Tuning",
+    ],
     description:
-      "Lawn care service with instant quote request and seasonal promotions.",
-    link: "https://lopez-lawn-care.com/home-302320",
-    image: lopezLawnImg,
+      "Developed a high-trust service platform for a Birmingham master electrician featuring localized city pages, structured electrical service breakdowns, and instant estimate workflows.",
   },
   {
-    category: "Website",
-    name: "Veterans Wellbeing",
-    year: "2024",
+    name: "Atlas Roofing & Exteriors",
+    domain: "atlasroofingal.com",
+    link: "https://atlasroofingal.com",
+    category: "Multi-Location SEO",
+    tagline: "Storm-Response Roofing Platform & Insurance Claims UX",
+    stack: [
+      "Responsive Architecture",
+      "Regional SEO",
+      "Lead Pipeline",
+      "Fast LCP",
+    ],
     description:
-      "Compassionate center with mental health resources & appointment booking.",
-    link: "https://sites.leadconnectorhq.com/preview/JJ9Zol80Lmv7RA1gwFo8",
-    image: wellbeingImg,
+      "Architected a statewide Alabama roofing and storm-restoration site designed for urgent mobile visitors, pairing regional coverage pages with inspection booking funnels.",
   },
   {
-    category: "Website",
-    name: "High Quality Roofing",
-    year: "2024",
+    name: "Titans of Timber Fence & Stain",
+    domain: "titansoftimber.com",
+    link: "https://titansoftimber.com",
+    category: "Service & Trades",
+    tagline: "Custom Fencing Showcase & Automated Estimate System",
+    stack: ["Frontend UI", "Automated Follow-Up", "Local SEO", "CRM Webhook"],
     description:
-      "Premium roofing contractor with emergency callout & free estimate form.",
-    link: "https://highqualityroofingal.com/home",
-    image: roofingImg,
+      "Built a conversion-focused web experience for a Dallas, GA fencing and staining contractor, integrating interactive service breakdowns with automated estimate intake.",
   },
   {
-    category: "Website",
-    name: "Avery Lane",
-    year: "2024",
+    name: "Burnette Builds",
+    domain: "burnettebuilds.com",
+    link: "https://burnettebuilds.com",
+    category: "Service & Trades",
+    tagline: "Full-Scope Home Remodeling & Carpentry Portfolio",
+    stack: [
+      "Multi-Service Grid",
+      "Project Gallery",
+      "Geo-Targeted Pages",
+      "Quote Flow",
+    ],
     description:
-      "Elegant wellness brand website with product highlights & calming design.",
-    link: "https://sites.leadconnectorhq.com/preview/F4bZ4f8bkf4wRThq5xal",
-    image: averyLaneImg,
+      "Developed a comprehensive remodeling, custom deck, and finish carpentry platform serving 14+ Georgia communities with structured project showcases and quote capture.",
   },
   {
-    category: "Website",
-    name: "Airco Services",
-    year: "2024",
+    name: "Rigid Exteriors & Services",
+    domain: "rigidexteriorsbhm.com",
+    link: "https://rigidexteriorsbhm.com",
+    category: "Service & Trades",
+    tagline: "Outdoor Living & Exterior Renovation Platform",
+    stack: [
+      "Modern Grid Layout",
+      "Service Area Matrix",
+      "Mobile UX",
+      "Lead Routing",
+    ],
     description:
-      "AC repair funnel with emergency booking, service packages & financing.",
-    link: "https://sites.leadconnectorhq.com/preview/7huBwDxpApmr8jtpYVbh",
-    image: aircoImg,
+      "Engineered a clean exterior renovation site for Birmingham homeowners covering decks, patio roofs, siding, and staining with streamlined free-estimate capture.",
   },
   {
-    category: "Website",
-    name: "Real State Houses",
-    year: "2024",
+    name: "Fleming's Clean",
+    domain: "flemingsclean.com",
+    link: "https://flemingsclean.com",
+    category: "Service & Trades",
+    tagline: "Multi-State Carpet, Stone & Marine Restoration Site",
+    stack: [
+      "Multi-Region Routing",
+      "Service Taxonomy",
+      "24/7 Estimate UX",
+      "SEO",
+    ],
     description:
-      "Real estate listings with agent profiles, mortgage calculator & virtual tours.",
-    link: "https://sites.leadconnectorhq.com/preview/AHerpV1p9la3Re53QS1X",
-    image: realStateImg,
+      "Structured a dual-region (Alabama & Florida) restoration website organizing specialized carpet, upholstery, marble polishing, and marine cleaning services.",
   },
   {
-    category: "Website",
-    name: "Dog Groom Studio",
-    year: "2024",
+    name: "Benerin Residential Design",
+    domain: "benerinres.com",
+    link: "https://benerinres.com",
+    category: "Consulting & Auto",
+    tagline: "Architectural Design & Construction Consulting Platform",
+    stack: [
+      "Portfolio Showcase",
+      "Project Intake Sheet",
+      "Information Architecture",
+    ],
     description:
-      "Pet grooming salon with online booking, service menu & happy customer gallery.",
-    link: "https://sites.leadconnectorhq.com/preview/Map4TVM8buSGf76bdvwF",
-    image: dogGroomImg,
+      "Designed and structured a residential architecture and consulting site featuring completed-home galleries, plan package breakdowns, and a custom project intake flow.",
   },
   {
-    category: "Automation",
-    name: "Website Automation Generation",
-    year: "2025",
-    tagline: "Webhook → AI website builder pipeline",
+    name: "Prestige Tire & Auto",
+    domain: "prestigetireandautollc.com",
+    link: "https://prestigetireandautollc.com",
+    category: "Consulting & Auto",
+    tagline: "Local Automotive & Tire Service Web Presence",
+    stack: [
+      "Local Search Optimization",
+      "Mobile-First UI",
+      "Direct Call/Quote UX",
+    ],
     description:
-      "Fully autonomous system that listens to incoming form submissions via webhook, extracts business data, and instantly generates a fully functional business website — complete with logo, service images, and photo gallery — in under a minute, no manual design work required.",
-    link: "https://sites.leadconnectorhq.com/preview/XWdyLGeip2TFAKTUrJye",
-    image: websiteAutomationGenerationImg,
-  },
-  {
-    category: "Automation",
-    name: "Categorized Website Generation",
-    year: "2025",
-    tagline: "Industry-specific site builder, branch by category",
-    description:
-      "An extension of the website generator that routes each incoming request by business category — so a plumbing business gets a plumbing-specific template, layout, and copy, while another trade gets its own tailored version, all generated automatically from the same pipeline.",
-    link: "https://sites.leadconnectorhq.com/preview/XWdyLGeip2TFAKTUrJye",
-    image: categorizedWebsiteAutomationImg,
-  },
-  {
-    category: "Automation",
-    name: "Lead Generation & Cold SMS Nurturing",
-    year: "2025",
-    tagline: "Apify scraping → cold SMS → long-term nurturing",
-    description:
-      "An end-to-end lead pipeline: Apify scrapes and qualifies prospects, results are logged straight to Google Sheets, and a cold SMS sequence reaches out automatically — with a long-term nurture flow that keeps following up until a lead is ready to convert.",
-    link: "https://sites.leadconnectorhq.com/preview/XWdyLGeip2TFAKTUrJye",
-    image: leadGenAutomationImg,
-  },
-  {
-    category: "Other",
-    name: "AQUIRO",
-    year: "2025",
-    tagline: "Social donation & community support platform",
-    description:
-      "Social donation platform concept connecting people through video content — donors earn points and rewards for supporting causes, encouraging ongoing community participation rather than one-off giving.",
-    link: "https://sites.leadconnectorhq.com/preview/XWdyLGeip2TFAKTUrJye",
-    image: acquiroImg,
-  },
-  {
-    category: "Other",
-    name: "RESPO App",
-    year: "2025",
-    tagline: "Emergency communication & response application",
-    description:
-      "Emergency response app concept with a one-tap SOS hotline, live citizen alert tracking, weather monitoring, and an AI assistant — designed to help communities report and respond to emergencies faster.",
-    link: "https://sites.leadconnectorhq.com/preview/XWdyLGeip2TFAKTUrJye",
-    image: respoAppImg,
+      "Built a fast, mobile-first local automotive service website in Sylacauga, AL engineered to turn urgent tire and repair searches into immediate phone calls and shop visits.",
   },
 ];
-
-// ---- Experience — fill in with your real details whenever ready ----
 
 export const experience = [
   {
+    role: "Software Engineer & Web Developer",
+    company: "Remote · Client & Agency Engineering",
+    period: "2022 — Present · 4+ Yrs",
+    description:
+      "4+ years designing, developing, and deploying production websites, multi-location SEO architectures, and automated CRM lead engines for US home-service, consulting, and automotive businesses.",
+    highlights: [
+      "Architected and launched 10+ production websites and multi-city local SEO platforms across construction, electrical, plumbing, roofing, and automotive verticals.",
+      "Engineered custom frontend components, structured JSON-LD schema, GA4 analytics tracking, and zero-downtime DNS/SSL migrations across Cloudflare and GoDaddy.",
+      "Built backend lead-routing webhooks, A2P 10DLC compliant opt-in systems, and automated SMS/email follow-up pipelines that convert web traffic into booked estimates.",
+    ],
+  },
+  {
     role: "AI Automation & Funnel Specialist",
     company: "Profit Flow AI (Agency)",
-    period: "2025 — Present", // adjust to your real dates
+    period: "2025 — Present",
     description:
       "Built the AI and automation backbone behind client acquisition — helping the agency's clients fill their pipeline, onboard faster, and scale without adding headcount.",
     highlights: [
       "Built AI-powered outreach systems that message 100–500 prospects at once with business-specific messaging, generating response rates up to 30% and keeping pipelines consistently full.",
-      "Automated lead generation and qualification so teams spend less time chasing cold leads and more time closing warm, ready-to-buy ones.",
       "Engineered an AI website generator that turns a business name into a live, professional site in under 40 seconds — cutting typical launch time from weeks to seconds.",
-      "Automated the entire onboarding journey — from site generation to delivery — so clients could scale their customer base without adding manual work.",
       "Delivered end-to-end, hands-off systems for acquisition, nurturing, and fulfillment that cut operational workload while keeping every client experience personal.",
     ],
   },
   {
-    role: "GoHighLevel Funnel & Automation Expert",
+    role: "GoHighLevel Funnel & Web Developer",
     company: "Freelance — Client-Based",
-    period: "2024 — 2025", // adjust to your real dates
+    period: "2022 — 2025",
     description:
-      "Partnered directly with business owners to rebuild their sales funnels and back-office workflows in GoHighLevel — turning slow, manual operations into fast, automated systems that grew revenue.",
+      "Partnered directly with business owners to build high-converting websites, sales funnels, and back-office CRM workflows — turning slow, manual operations into fast, automated growth systems.",
     highlights: [
-      "Redesigned an e-commerce funnel around a simpler checkout flow, lifting completed purchases by 30% and cutting cart abandonment.",
+      "Redesigned an e-commerce funnel around a streamlined checkout flow, lifting completed purchases by 30% and cutting cart abandonment.",
       "Automated order confirmations, shipping updates, and inventory alerts, cutting manual processing time by 55% and virtually eliminating fulfillment errors.",
-      "Connected CRM and support tools so customer questions, warranty claims, and technical issues got resolved 40% faster — boosting satisfaction and repeat business.",
-      "Built product pages and automated follow-up sequences that increased average order value by 22% through targeted upsells and cross-sells.",
-      "Streamlined the client's verification process to be fast and simple while staying fully compliant with data privacy standards.",
+      "Connected CRM and support tools so customer inquiries and claims resolved 40% faster — boosting client satisfaction and repeat business.",
     ],
   },
 ];
 
-// ---- Certificates ----
-// `image` is optional — omit it to fall back to the placeholder icon card.
 export const certificates = [
   {
     name: "Information Management in the Digital Age",

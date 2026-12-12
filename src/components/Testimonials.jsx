@@ -10,20 +10,25 @@ export default function Testimonials() {
       ref={ref}
       className="reveal max-w-content mx-auto px-6 py-20 sm:py-28 border-t border-line"
     >
-      <p className="font-mono text-xs text-accent mb-4">06 — Testimonials</p>
-      <h2 className="font-display font-medium text-2xl sm:text-3xl text-text mb-12">
-        What people say
+      <p className="font-mono text-xs text-accent mb-3">04 — Testimonials</p>
+      <h2 className="font-display font-medium text-2xl sm:text-3xl text-text mb-10">
+        What Clients & Partners Say
       </h2>
 
-      <div className="space-y-10">
+      <div className="grid sm:grid-cols-2 gap-6">
         {testimonials.map((t) => (
-          <figure key={t.name}>
-            <blockquote className="font-display text-xl sm:text-2xl italic text-text leading-snug">
+          <figure
+            key={t.name}
+            className="rounded-2xl bg-surface/60 border border-line p-6 sm:p-7 flex flex-col justify-between gap-4"
+          >
+            <blockquote className="font-display text-lg italic text-text leading-relaxed">
               "{t.quote}"
             </blockquote>
-            <figcaption className="mt-3 text-sm text-muted">
-              {t.name}
-              <span className="text-faint"> — {t.role}</span>
+            <figcaption className="pt-3 border-t border-line/70 text-sm text-muted">
+              <span className="font-medium text-text">{t.name}</span>
+              <span className="block font-mono text-xs text-faint mt-0.5">
+                {t.role}
+              </span>
             </figcaption>
           </figure>
         ))}

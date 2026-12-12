@@ -1,4 +1,4 @@
-import { ArrowUpRight, X } from "lucide-react";
+import { ArrowUpRight, Globe, X } from "lucide-react";
 import ProtectedImage from "./ProtectedImage";
 
 export default function ProjectModal({ project, onClose }) {
@@ -21,7 +21,15 @@ export default function ProjectModal({ project, onClose }) {
               className="w-full aspect-video"
             />
           ) : (
-            <div className="w-full aspect-video bg-surface-2" />
+            <div className="w-full p-8 bg-gradient-to-br from-bg via-surface to-bg border-b border-line">
+              <div className="inline-flex items-center gap-1.5 font-mono text-xs text-accent mb-2">
+                <Globe size={13} />
+                <span>{project.domain}</span>
+              </div>
+              <p className="font-display text-lg text-text max-w-sm">
+                {project.tagline}
+              </p>
+            </div>
           )}
           <button
             type="button"
@@ -34,29 +42,40 @@ export default function ProjectModal({ project, onClose }) {
         </div>
 
         <div className="p-6 sm:p-7">
-          <div className="flex items-center gap-2 mb-3 font-mono text-xs text-faint">
+          <div className="flex items-center gap-2 mb-2 font-mono text-xs text-faint">
             <span>{project.category}</span>
             <span>·</span>
-            <span>{project.year}</span>
+            <span className="text-accent">{project.domain}</span>
           </div>
-          <h3 className="font-display text-xl sm:text-2xl text-text mb-1.5">
+
+          <h3 className="font-display text-xl sm:text-2xl text-text mb-3">
             {project.name}
           </h3>
-          {project.tagline && (
-            <p className="font-mono text-xs text-accent mb-4">
-              {project.tagline}
-            </p>
-          )}
-          <p className="text-muted leading-relaxed mb-6">
+
+          <p className="text-muted leading-relaxed mb-5">
             {project.description}
           </p>
+
+          {project.stack?.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 mb-6">
+              {project.stack.map((tech) => (
+                <span
+                  key={tech}
+                  className="font-mono text-xs text-muted bg-bg border border-line rounded-full px-3 py-1"
+                >
+                  {tech}
+                </span>
+              ))}
+            </div>
+          )}
+
           <a
             href={project.link}
             target="_blank"
             rel="noreferrer"
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-text text-bg font-medium text-sm hover:bg-accent transition-colors"
           >
-            {project.category === "Website" ? "Visit Site" : "View Project"}
+            Visit Live Site
             <ArrowUpRight size={16} />
           </a>
         </div>

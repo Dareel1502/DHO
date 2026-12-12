@@ -10,40 +10,42 @@ export default function Services() {
       ref={ref}
       className="reveal max-w-content mx-auto px-6 py-20 sm:py-28 border-t border-line"
     >
-      <p className="font-mono text-xs text-accent mb-4">03 — Services</p>
+      <p className="font-mono text-xs text-accent mb-3">02 — Capabilities</p>
       <h2 className="font-display font-medium text-2xl sm:text-3xl text-text mb-4">
-        Core Services
+        Engineering & Web Services
       </h2>
-      <p className="text-muted leading-relaxed max-w-lg mb-12">
+      <p className="text-muted leading-relaxed max-w-lg mb-10">
         {servicesIntro}
       </p>
 
-      <div className="space-y-10">
+      <div className="grid gap-5">
         {services.map((service, i) => (
           <div
             key={service.name}
-            className="grid sm:grid-cols-[3rem_1fr] gap-3 sm:gap-6"
+            className="rounded-2xl bg-surface/60 border border-line p-6 sm:p-7 hover:border-accent/50 transition-colors"
           >
-            <span className="font-mono text-xs text-faint pt-1">
-              {String(i + 1).padStart(2, "0")}
-            </span>
-            <div>
-              <h3 className="font-display text-lg text-text mb-1.5">
-                {service.name}
-              </h3>
-              <p className="text-muted leading-relaxed max-w-lg mb-4">
-                {service.description}
-              </p>
-              <ul className="flex flex-wrap gap-2">
-                {service.items.map((item) => (
-                  <li
-                    key={item}
-                    className="font-mono text-xs text-muted border border-line rounded-full px-3 py-1.5"
-                  >
-                    {item}
-                  </li>
-                ))}
-              </ul>
+            <div className="flex items-start gap-4">
+              <span className="font-mono text-xs text-accent bg-accent/10 border border-accent/20 rounded-lg px-2.5 py-1 shrink-0 mt-0.5">
+                {String(i + 1).padStart(2, "0")}
+              </span>
+              <div className="flex-1">
+                <h3 className="font-display text-lg text-text mb-2">
+                  {service.name}
+                </h3>
+                <p className="text-sm text-muted leading-relaxed max-w-2xl mb-4">
+                  {service.description}
+                </p>
+                <ul className="flex flex-wrap gap-2">
+                  {service.items.map((item) => (
+                    <li
+                      key={item}
+                      className="font-mono text-xs text-muted bg-bg/70 border border-line rounded-full px-3 py-1"
+                    >
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
           </div>
         ))}

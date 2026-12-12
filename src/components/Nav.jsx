@@ -13,17 +13,17 @@ import {
 import { profile } from "../content";
 
 const links = [
-  { href: "#about", label: "About", index: "01", icon: User },
-  { href: "#experience", label: "Experience", index: "02", icon: Briefcase },
-  { href: "#services", label: "Services", index: "03", icon: Wrench },
-  { href: "#work", label: "Work", index: "04", icon: FolderGit2 },
-  { href: "#certificates", label: "Certificates", index: "05", icon: Award },
+  { href: "#work", label: "Projects", index: "01", icon: FolderGit2 },
+  { href: "#services", label: "Services", index: "02", icon: Wrench },
+  { href: "#experience", label: "Experience", index: "03", icon: Briefcase },
   {
     href: "#testimonials",
     label: "Testimonials",
-    index: "06",
+    index: "04",
     icon: MessageSquareQuote,
   },
+  { href: "#certificates", label: "Certificates", index: "05", icon: Award },
+  { href: "#about", label: "About Me", index: "06", icon: User },
   { href: "#contact", label: "Contact", index: "07", icon: Mail },
 ];
 
