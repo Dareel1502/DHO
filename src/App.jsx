@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { ContactModalProvider } from "./context/ContactModalContext";
 import Nav from "./components/Nav";
 import Hero from "./components/Hero";
@@ -13,12 +14,63 @@ import Footer from "./components/Footer";
 import ContactModal from "./components/ContactModal";
 import AIChat from "./components/AIChat";
 import PortfolioBot from "./components/PortfolioBot";
+import AdminPanel from "./components/AdminPanel";
+import { trackEvent } from "./utils/tracker";
 
 export default function App() {
+  const [adminMode, setAdminMode] = useState(
+    () => window.location.hash === "#admin",
+  );
+
+  // Log unique visitor session once & track outbound link clicks
+  useEffect(() => {
+    if (window.location.hash === "#admin") return;
+
+    if (!sessionStorage.getItem("portfolio_visited")) {
+      sessionStorage.setItem("portfolio_visited", "1");
+      trackEvent("pageview", {
+        referrer: document.referrer || "Direct",
+        path: window.location.pathname,
+      });
+    }
+
+    const handleGlobalClick = (e) => {
+      const link = e.target.closest("a[href]");
+      if (!link) return;
+      const href = link.getAttribute("href") || "";
+      if (href.startsWith("http")) {
+        const label =
+          link.textContent?.trim().slice(0, 45) ||
+          href.replace(/^https?:\/\//, "");
+        trackEvent("activity", {
+          kind: "link",
+          label: `Clicked external link: ${label}`,
+        });
+      }
+    };
+
+    document.addEventListener("click", handleGlobalClick);
+    return () => document.removeEventListener("click", handleGlobalClick);
+  }, []);
+
+  const openAdmin = () => {
+    window.history.replaceState(null, "", "#admin");
+    setAdminMode(true);
+  };
+
+  const closeAdmin = () => {
+    window.history.replaceState(null, "", window.location.pathname);
+    setAdminMode(false);
+  };
+
+  if (adminMode) {
+    return <AdminPanel onExit={closeAdmin} />;
+  }
+
   return (
     <ContactModalProvider>
       <div className="min-h-svh selection:bg-accent selection:text-bg">
-        <Nav />
+        <Nav onOpenAdmin={openAdmin} />
         <div className="md:pl-16">
           <main>
             <Hero />

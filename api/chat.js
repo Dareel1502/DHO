@@ -75,9 +75,6 @@ export default async function handler(req, res) {
         .json({ error: "Server misconfigured: missing API key." });
     }
 
-    // Build a plain-text transcript so we don't depend on undocumented
-    // multi-turn shapes — this is the simplest, officially-supported
-    // input format for the Interactions API.
     const transcript = messages
       .slice(-10)
       .map(
@@ -86,18 +83,18 @@ export default async function handler(req, res) {
       )
       .join("\n");
 
-    const fullInput = `${buildSystemPrompt()}\n\nConversation so far:\n${transcript}\n\nRespond as the assistant to the latest visitor message.`;
-
     const ai = new GoogleGenAI({ apiKey });
 
-    const interaction = await ai.interactions.create({
-      model: "gemini-3.5-flash",
-      input: fullInput,
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: `Conversation so far:\n${transcript}\n\nRespond as the assistant to the latest visitor message.`,
+      config: {
+        systemInstruction: buildSystemPrompt(),
+      },
     });
 
     const reply =
-      interaction.output_text ||
-      "Sorry, I couldn't generate a response just now.";
+      response.text || "Sorry, I couldn't generate a response just now.";
 
     return res.status(200).json({ reply });
   } catch (err) {
