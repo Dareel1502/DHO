@@ -67,21 +67,6 @@ export default function Contact() {
         <Mail size={16} />
         Send a message
       </button>
-
-      <div className="border-t border-line pt-10">
-        <p className="text-muted mb-4 max-w-md">
-          Interested? Let's discuss how we can work together to create something
-          amazing.
-        </p>
-        <button
-          type="button"
-          onClick={open}
-          className="inline-flex items-center gap-2 text-sm text-text hover:text-accent transition-colors"
-        >
-          Let's Connect
-          <ArrowUpRight size={14} />
-        </button>
-      </div>
     </section>
   );
 }

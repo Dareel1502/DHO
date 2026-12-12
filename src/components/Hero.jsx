@@ -1,4 +1,4 @@
-import { ArrowDownRight, Calendar, FileText, Sparkles } from "lucide-react";
+import { ArrowDownRight, Calendar, Sparkles } from "lucide-react";
 import { profile, capabilities } from "../content";
 import { useContactModal } from "../context/ContactModalContext";
 
@@ -108,18 +108,6 @@ export default function Hero() {
             >
               <Calendar size={15} />
               Book a Call
-            </a>
-          )}
-
-          {profile.resumeUrl && (
-            <a
-              href={profile.resumeUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-full border border-line text-muted text-sm hover:border-accent hover:text-accent transition-colors"
-            >
-              <FileText size={15} />
-              Resume
             </a>
           )}
         </div>
