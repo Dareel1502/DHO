@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Lock,
   ShieldCheck,
@@ -14,6 +14,13 @@ import {
   Monitor,
   Loader2,
   Radar,
+  LayoutDashboard,
+  Briefcase,
+  Sparkles,
+  AlertTriangle,
+  Clock,
+  CheckCircle2,
+  Hammer,
 } from "lucide-react";
 import OutsearchTab from "./OutsearchTab";
 
@@ -36,21 +43,34 @@ export default function AdminPanel({ onExit }) {
     messages: [],
     activity: [],
   });
+  const [leads, setLeads] = useState([]);
 
   const fetchDashboard = async (activeToken = token) => {
     if (!activeToken) return;
     setLoadingData(true);
     try {
-      const res = await fetch("/api/admin", {
-        headers: { Authorization: `Bearer ${activeToken}` },
-      });
-      if (res.status === 401) {
+      const [adminRes, leadsRes] = await Promise.all([
+        fetch("/api/admin", {
+          headers: { Authorization: `Bearer ${activeToken}` },
+        }),
+        fetch("/api/leads", {
+          headers: { Authorization: `Bearer ${activeToken}` },
+        }).catch(() => null),
+      ]);
+
+      if (adminRes.status === 401) {
         sessionStorage.removeItem(TOKEN_KEY);
         setToken("");
         return;
       }
-      const json = await res.json();
+
+      const json = await adminRes.json();
       setData(json);
+
+      if (leadsRes && leadsRes.ok) {
+        const leadsJson = await leadsRes.json();
+        setLeads(Array.isArray(leadsJson.leads) ? leadsJson.leads : []);
+      }
     } catch {
       // Keep current state on transient network error
     } finally {
@@ -120,6 +140,73 @@ export default function AdminPanel({ onExit }) {
     });
   };
 
+  // Derived Outsearch & Traffic Analytics for Overview
+  const analytics = useMemo(() => {
+    const totalLeads = leads.length;
+    const newLeads = leads.filter((l) => l.status === "new").length;
+    const contactedLeads = leads.filter((l) => l.status === "contacted").length;
+    const followedUpLeads = leads.filter(
+      (l) => l.status === "followed_up",
+    ).length;
+    const wonOrReplied = leads.filter(
+      (l) => l.status === "replied" || l.status === "won",
+    ).length;
+    const dueFollowUps = leads.filter((l) => l.followUpDue).length;
+    const criticalAlerts = leads.filter(
+      (l) => l.severity === "CRITICAL",
+    ).length;
+    const highAlerts = leads.filter((l) => l.severity === "HIGH").length;
+    const noWebsiteCount = leads.filter((l) => !l.website).length;
+
+    // Build last 7 days visitor/activity sparkline buckets
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const key = d.toISOString().slice(0, 10);
+      const label = d.toLocaleDateString(undefined, { weekday: "short" });
+      const vCount = data.visitors.filter((v) =>
+        (v.time || "").startsWith(key),
+      ).length;
+      const aCount = data.activity.filter((a) =>
+        (a.time || "").startsWith(key),
+      ).length;
+      days.push({ key, label, visitors: vCount, activity: aCount });
+    }
+    const maxDayVal = Math.max(
+      1,
+      ...days.map((d) => Math.max(d.visitors, d.activity)),
+    );
+
+    const pipelineStages = [
+      { label: "New / Unpitched", count: newLeads, color: "bg-amber-400" },
+      { label: "Waiting Response", count: contactedLeads, color: "bg-sky-400" },
+      {
+        label: "7-Day Follow-Up",
+        count: followedUpLeads,
+        color: "bg-purple-400",
+      },
+      { label: "Replied / Won", count: wonOrReplied, color: "bg-emerald-400" },
+    ];
+    const maxStageCount = Math.max(1, ...pipelineStages.map((s) => s.count));
+
+    return {
+      totalLeads,
+      newLeads,
+      contactedLeads,
+      followedUpLeads,
+      wonOrReplied,
+      dueFollowUps,
+      criticalAlerts,
+      highAlerts,
+      noWebsiteCount,
+      days,
+      maxDayVal,
+      pipelineStages,
+      maxStageCount,
+    };
+  }, [leads, data.visitors, data.activity]);
+
   if (!token) {
     return (
       <div className="min-h-screen bg-bg text-text flex items-center justify-center px-6">
@@ -142,7 +229,7 @@ export default function AdminPanel({ onExit }) {
           </h1>
           <p className="text-sm text-muted mb-6">
             Enter your Admin Secret PIN to monitor visitors, messages, and live
-            outreach campaigns.
+            outreach engines.
           </p>
 
           <form onSubmit={handleLogin} className="space-y-4">
@@ -188,213 +275,638 @@ export default function AdminPanel({ onExit }) {
     );
   }
 
-  const navItems = [
-    { id: "overview", label: "Overview" },
-    { id: "outsearch", label: "Outsearch", accent: true },
-    { id: "messages", label: `Messages (${data.messages.length})` },
-    { id: "visitors", label: `Visitors (${data.visitors.length})` },
-    { id: "activity", label: `Activity (${data.activity.length})` },
+  const navSections = [
+    {
+      title: "Command",
+      items: [{ id: "overview", label: "Overview", icon: LayoutDashboard }],
+    },
+    {
+      title: "Growth Engines",
+      items: [
+        {
+          id: "outsearch",
+          label: "Outsearch",
+          icon: Radar,
+          badge: analytics.totalLeads > 0 ? analytics.totalLeads : null,
+          accent: true,
+        },
+        {
+          id: "hive",
+          label: "The Hive",
+          icon: Briefcase,
+          tag: "SOON",
+        },
+      ],
+    },
+    {
+      title: "Portfolio Telemetry",
+      items: [
+        {
+          id: "messages",
+          label: "Messages",
+          icon: Mail,
+          badge: data.messages.length,
+        },
+        {
+          id: "visitors",
+          label: "Visitors",
+          icon: Users,
+          badge: data.visitors.length,
+        },
+        {
+          id: "activity",
+          label: "Activity",
+          icon: Activity,
+          badge: data.activity.length,
+        },
+      ],
+    },
   ];
 
+  const allFlatNav = navSections.flatMap((s) => s.items);
+
   return (
-    <div className="min-h-screen bg-bg text-text">
-      {/* Portfolio-Style Sticky Navigation Bar */}
-      <header className="sticky top-0 z-30 bg-bg/85 backdrop-blur-md border-b border-line">
-        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
-          {/* Left: Portfolio Brand Handle */}
-          <div className="flex items-center gap-3">
+    <div className="min-h-screen bg-bg text-text flex flex-col lg:flex-row">
+      {/* LEFT SIDEBAR NAVIGATION (Desktop) */}
+      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-line bg-surface/60 backdrop-blur-md z-30">
+        {/* Brand Header */}
+        <div className="px-6 h-16 flex items-center justify-between border-b border-line">
+          <button
+            type="button"
+            onClick={onExit}
+            className="inline-flex items-center gap-2 font-mono text-sm text-text hover:text-accent transition-colors"
+          >
+            <span className="h-2 w-2 rounded-full bg-accent animate-pulse" />
+            <span>daryl.ocao</span>
+            <span className="text-faint">/</span>
+            <span className="text-xs text-accent">os</span>
+          </button>
+        </div>
+
+        {/* Navigation Groups */}
+        <div className="flex-1 overflow-y-auto px-4 py-6 space-y-6">
+          {navSections.map((section) => (
+            <div key={section.title} className="space-y-1.5">
+              <p className="px-3 font-mono text-[10px] uppercase tracking-widest text-faint">
+                {section.title}
+              </p>
+              <div className="space-y-1">
+                {section.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = tab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setTab(item.id)}
+                      className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl font-mono text-xs transition-all ${
+                        active
+                          ? "bg-text text-bg font-medium shadow-sm"
+                          : item.accent
+                            ? "text-accent hover:bg-bg/80"
+                            : "text-muted hover:text-text hover:bg-bg/60"
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2.5">
+                        <Icon size={15} />
+                        {item.label}
+                      </span>
+
+                      {item.tag && (
+                        <span
+                          className={`rounded-md px-1.5 py-0.5 text-[9px] uppercase tracking-wider ${
+                            active
+                              ? "bg-bg/20 text-bg"
+                              : "border border-line bg-bg text-faint"
+                          }`}
+                        >
+                          {item.tag}
+                        </span>
+                      )}
+
+                      {item.badge !== undefined &&
+                        item.badge !== null &&
+                        !item.tag && (
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] ${
+                              active
+                                ? "bg-bg/15 text-bg"
+                                : "bg-bg border border-line text-muted"
+                            }`}
+                          >
+                            {item.badge}
+                          </span>
+                        )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Sidebar Footer Controls */}
+        <div className="p-4 border-t border-line space-y-2">
+          <button
+            type="button"
+            onClick={() => fetchDashboard()}
+            disabled={loadingData}
+            className="w-full inline-flex items-center justify-center gap-2 font-mono text-xs px-3 py-2 rounded-xl bg-bg border border-line text-text hover:border-accent transition-colors"
+          >
+            <RefreshCw
+              size={13}
+              className={loadingData ? "animate-spin text-accent" : ""}
+            />
+            {loadingData ? "Syncing..." : "Sync All Data"}
+          </button>
+
+          <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={onExit}
-              className="inline-flex items-center gap-2 font-mono text-sm text-text hover:text-accent transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 font-mono text-xs px-3 py-2 rounded-xl border border-line text-muted hover:text-text hover:border-accent transition-colors"
             >
-              <span className="h-2 w-2 rounded-full bg-accent" />
-              <span>daryl.ocao</span>
-              <span className="text-faint">/</span>
-              <span className="text-xs text-accent">admin</span>
+              <ArrowLeft size={13} />
+              Portfolio
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center justify-center gap-1.5 font-mono text-xs px-3 py-2 rounded-xl border border-line text-muted hover:text-red-400 hover:border-red-400/50 transition-colors"
+            >
+              <LogOut size={13} />
+              Lock
             </button>
           </div>
+        </div>
+      </aside>
 
-          {/* Center: Portfolio-Style Pill Nav */}
-          <nav className="hidden md:flex items-center gap-1 rounded-full bg-surface/90 border border-line p-1">
-            {navItems.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id)}
-                className={`inline-flex items-center gap-1.5 font-mono text-xs px-3.5 py-1.5 rounded-full transition-colors ${
-                  tab === item.id
-                    ? "bg-text text-bg font-medium"
-                    : item.accent
-                      ? "text-accent hover:bg-bg/60"
-                      : "text-muted hover:text-text"
-                }`}
-              >
-                {item.id === "outsearch" && <Radar size={12} />}
-                {item.label}
-              </button>
-            ))}
-          </nav>
-
-          {/* Right: Actions */}
+      {/* MOBILE TOP BAR */}
+      <header className="lg:hidden sticky top-0 z-30 bg-bg/90 backdrop-blur-md border-b border-line">
+        <div className="px-5 h-14 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={onExit}
+            className="inline-flex items-center gap-2 font-mono text-xs text-text"
+          >
+            <span className="h-2 w-2 rounded-full bg-accent" />
+            <span>daryl.ocao / admin</span>
+          </button>
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={onExit}
-              className="inline-flex items-center gap-1.5 font-mono text-xs px-3 py-1.5 rounded-full border border-line text-muted hover:text-text hover:border-accent transition-colors"
-            >
-              <ArrowLeft size={13} />
-              <span className="hidden sm:inline">Portfolio</span>
-            </button>
-            <button
-              type="button"
               onClick={() => fetchDashboard()}
-              disabled={loadingData}
-              title="Refresh data"
-              className="inline-flex items-center gap-1.5 font-mono text-xs px-3 py-1.5 rounded-full bg-surface border border-line text-text hover:border-accent transition-colors"
+              className="p-2 rounded-lg border border-line bg-surface text-text"
             >
               <RefreshCw
                 size={13}
                 className={loadingData ? "animate-spin text-accent" : ""}
               />
-              <span className="hidden sm:inline">Refresh</span>
             </button>
             <button
               type="button"
               onClick={handleLogout}
-              title="Lock dashboard"
-              className="inline-flex items-center gap-1.5 font-mono text-xs px-3 py-1.5 rounded-full border border-line text-muted hover:text-red-400 hover:border-red-400/50 transition-colors"
+              className="p-2 rounded-lg border border-line bg-surface text-muted"
             >
               <LogOut size={13} />
-              <span className="hidden sm:inline">Lock</span>
             </button>
           </div>
         </div>
-
-        {/* Mobile Sub-Nav */}
-        <div className="flex md:hidden items-center gap-1.5 overflow-x-auto px-6 py-2.5 border-t border-line/60">
-          {navItems.map((item) => (
+        <div className="flex items-center gap-1.5 overflow-x-auto px-5 py-2 border-t border-line/60">
+          {allFlatNav.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`shrink-0 inline-flex items-center gap-1.5 font-mono text-xs px-3.5 py-1.5 rounded-full transition-colors ${
+              className={`shrink-0 font-mono text-xs px-3.5 py-1.5 rounded-full transition-colors ${
                 tab === item.id
                   ? "bg-text text-bg font-medium"
-                  : "bg-surface text-muted border border-line hover:text-text"
+                  : "bg-surface text-muted border border-line"
               }`}
             >
-              {item.id === "outsearch" && <Radar size={12} />}
               {item.label}
             </button>
           ))}
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-6 py-8 space-y-8">
-        {!data.connected && (
-          <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-200 font-mono">
-            Storage not connected yet: In Vercel → Storage → Connect Free
-            Upstash Redis database so visitor, message & Outsearch logs persist
-            across sessions.
-          </div>
-        )}
-
-        {/* Render Outsearch Tab */}
-        {tab === "outsearch" ? (
-          <OutsearchTab token={token} />
-        ) : (
-          <>
-            {/* Stats Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="rounded-2xl bg-surface border border-line p-5">
-                <div className="flex items-center justify-between text-muted mb-2">
-                  <span className="font-mono text-xs">TOTAL VISITORS</span>
-                  <Users size={16} className="text-accent" />
-                </div>
-                <p className="font-display text-3xl text-text">
-                  {data.totalViews}
-                </p>
-                <p className="font-mono text-[11px] text-faint mt-1">
-                  {data.visitors.length} recent sessions logged
-                </p>
-              </div>
-
-              <div className="rounded-2xl bg-surface border border-line p-5">
-                <div className="flex items-center justify-between text-muted mb-2">
-                  <span className="font-mono text-xs">INBOX MESSAGES</span>
-                  <Mail size={16} className="text-accent" />
-                </div>
-                <p className="font-display text-3xl text-text">
-                  {data.messages.length}
-                </p>
-                <p className="font-mono text-[11px] text-faint mt-1">
-                  Captured from contact forms
-                </p>
-              </div>
-
-              <div className="rounded-2xl bg-surface border border-line p-5">
-                <div className="flex items-center justify-between text-muted mb-2">
-                  <span className="font-mono text-xs">ACTIVITY EVENTS</span>
-                  <Activity size={16} className="text-accent" />
-                </div>
-                <p className="font-display text-3xl text-text">
-                  {data.activity.length}
-                </p>
-                <p className="font-mono text-[11px] text-faint mt-1">
-                  Clicks, bot chats & visits
-                </p>
-              </div>
+      {/* MAIN CONTENT AREA */}
+      <main className="flex-1 lg:pl-64">
+        <div className="max-w-6xl mx-auto px-6 py-8 space-y-8">
+          {!data.connected && (
+            <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-200 font-mono">
+              Storage not connected yet: In Vercel → Storage → Connect Free
+              Upstash Redis database so visitor, message & Outsearch logs
+              persist across sessions.
             </div>
+          )}
 
-            {(tab === "overview" || tab === "messages") && (
-              <section className="space-y-3">
-                <h2 className="font-display text-lg text-text">
-                  Visitor Messages
+          {/* TAB 1: OUTSEARCH */}
+          {tab === "outsearch" && <OutsearchTab token={token} />}
+
+          {/* TAB 2: THE HIVE (Job Search — Under Construction) */}
+          {tab === "hive" && (
+            <section className="rounded-2xl border border-line bg-surface p-8 sm:p-12 text-center space-y-6">
+              <div className="mx-auto w-14 h-14 rounded-2xl border border-accent/40 bg-bg flex items-center justify-center text-accent">
+                <Hammer size={24} />
+              </div>
+
+              <div className="space-y-2 max-w-lg mx-auto">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-3 py-1 font-mono text-[11px] uppercase tracking-widest text-accent">
+                  <Sparkles size={12} />
+                  Module In Development · v0.1
+                </span>
+                <h2 className="font-display text-3xl text-text pt-1">
+                  The Hive — Job Search Engine
                 </h2>
-                {data.messages.length === 0 ? (
-                  <p className="rounded-2xl bg-surface border border-line p-6 text-sm text-muted">
-                    No messages recorded yet. Messages sent via your Contact
-                    form will appear here automatically.
+                <p className="font-mono text-xs leading-relaxed text-muted">
+                  This workspace is currently being built. Soon, The Hive will
+                  aggregate high-fit remote GoHighLevel, React/Next.js, and
+                  automation contracts, score job fit with Gemini AI, and draft
+                  tailored cover letters in one click.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-2xl mx-auto pt-4 text-left">
+                <div className="rounded-xl border border-line bg-bg p-4 space-y-1">
+                  <p className="font-mono text-[11px] text-accent">01 · FEED</p>
+                  <p className="font-display text-sm text-text">
+                    Automated Job Scraping
                   </p>
-                ) : (
-                  <div className="space-y-3">
-                    {data.messages.map((m) => (
-                      <div
-                        key={m.id}
-                        className="rounded-2xl bg-surface border border-line p-5 flex items-start justify-between gap-4"
-                      >
-                        <div className="space-y-1.5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-medium text-text text-sm">
-                              {m.name}
-                            </span>
-                            <span className="font-mono text-xs text-accent">
-                              {m.email}
-                            </span>
-                            <span className="font-mono text-[11px] text-faint">
-                              · {m.location} · {formatTime(m.time)}
-                            </span>
-                          </div>
-                          <p className="text-sm text-muted whitespace-pre-wrap leading-relaxed">
-                            {m.message}
-                          </p>
-                        </div>
+                  <p className="font-mono text-[11px] text-faint">
+                    Pulls remote GHL, web dev & automation roles daily.
+                  </p>
+                </div>
+                <div className="rounded-xl border border-line bg-bg p-4 space-y-1">
+                  <p className="font-mono text-[11px] text-accent">
+                    02 · PITCH
+                  </p>
+                  <p className="font-display text-sm text-text">
+                    AI Proposal Builder
+                  </p>
+                  <p className="font-mono text-[11px] text-faint">
+                    Matches your live portfolio case studies to each brief.
+                  </p>
+                </div>
+                <div className="rounded-xl border border-line bg-bg p-4 space-y-1">
+                  <p className="font-mono text-[11px] text-accent">
+                    03 · TRACK
+                  </p>
+                  <p className="font-display text-sm text-text">
+                    Application Pipeline
+                  </p>
+                  <p className="font-mono text-[11px] text-faint">
+                    Tracks applied, interview, and follow-up milestones.
+                  </p>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* TAB 3: OVERVIEW (Unified Analytics, Graphs & Status Report) */}
+          {tab === "overview" && (
+            <>
+              {/* Page Title & Live Status Report */}
+              <div className="rounded-2xl border border-line bg-surface p-6 sm:p-7 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <span className="font-mono text-[11px] uppercase tracking-widest text-accent">
+                      Unified Command Brief
+                    </span>
+                    <h1 className="font-display text-2xl text-text mt-0.5">
+                      System Overview & Live Report
+                    </h1>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTab("outsearch")}
+                    className="self-start sm:self-auto inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-bg px-4 py-1.5 font-mono text-xs text-accent hover:bg-accent hover:text-bg transition-colors"
+                  >
+                    <Radar size={13} />
+                    Open Outsearch
+                  </button>
+                </div>
+
+                {/* Short Executive Update Report */}
+                <div className="rounded-xl border border-line bg-bg/90 p-4 font-mono text-xs leading-relaxed text-muted space-y-1.5">
+                  <p className="text-text font-medium">
+                    ▸ Live Status Summary:
+                  </p>
+                  <p>
+                    • <span className="text-text">Outsearch Pipeline:</span>{" "}
+                    {analytics.totalLeads === 0 ? (
+                      <>
+                        No leads queued yet — launch an Apify search in{" "}
                         <button
                           type="button"
-                          onClick={() => handleDeleteMessage(m.id)}
-                          title="Delete message"
-                          className="p-2 rounded-lg text-faint hover:text-red-400 hover:bg-bg transition-colors shrink-0"
+                          onClick={() => setTab("outsearch")}
+                          className="text-accent underline"
                         >
-                          <Trash2 size={15} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-            )}
+                          Outsearch
+                        </button>{" "}
+                        to populate local prospects.
+                      </>
+                    ) : (
+                      <>
+                        Tracking{" "}
+                        <span className="text-accent">
+                          {analytics.totalLeads} local businesses
+                        </span>{" "}
+                        ({analytics.newLeads} unpitched,{" "}
+                        {analytics.contactedLeads} waiting for response,{" "}
+                        {analytics.wonOrReplied} replied/won).{" "}
+                        {analytics.criticalAlerts > 0 && (
+                          <span className="text-red-400">
+                            {analytics.criticalAlerts} CRITICAL alerts
+                          </span>
+                        )}{" "}
+                        {analytics.dueFollowUps > 0 && (
+                          <span className="text-amber-300">
+                            · {analytics.dueFollowUps} leads due for 7-day
+                            follow-up!
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </p>
+                  <p>
+                    • <span className="text-text">Portfolio Traffic:</span>{" "}
+                    <span className="text-accent">{data.totalViews}</span> total
+                    page views recorded,{" "}
+                    <span className="text-text">{data.messages.length}</span>{" "}
+                    inbound contact inquiries, and{" "}
+                    <span className="text-text">{data.activity.length}</span>{" "}
+                    logged interactions.
+                  </p>
+                </div>
+              </div>
 
+              {/* 6-Card Unified KPI Grid (Traffic + Outsearch) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                <div className="rounded-2xl bg-surface border border-line p-5">
+                  <div className="flex items-center justify-between text-muted mb-2">
+                    <span className="font-mono text-xs">OUTSEARCH LEADS</span>
+                    <Radar size={16} className="text-accent" />
+                  </div>
+                  <p className="font-display text-3xl text-text">
+                    {analytics.totalLeads}
+                  </p>
+                  <p className="font-mono text-[11px] text-faint mt-1">
+                    {analytics.noWebsiteCount} businesses with zero website
+                  </p>
+                </div>
+
+                <div className="rounded-2xl bg-surface border border-line p-5">
+                  <div className="flex items-center justify-between text-muted mb-2">
+                    <span className="font-mono text-xs">PRIORITY ALERTS</span>
+                    <AlertTriangle size={16} className="text-red-400" />
+                  </div>
+                  <p className="font-display text-3xl text-text">
+                    {analytics.criticalAlerts + analytics.highAlerts}
+                  </p>
+                  <p className="font-mono text-[11px] text-faint mt-1">
+                    {analytics.criticalAlerts} Critical · {analytics.highAlerts}{" "}
+                    High urgency
+                  </p>
+                </div>
+
+                <div className="rounded-2xl bg-surface border border-line p-5">
+                  <div className="flex items-center justify-between text-muted mb-2">
+                    <span className="font-mono text-xs">OUTREACH PIPELINE</span>
+                    <Clock size={16} className="text-accent" />
+                  </div>
+                  <p className="font-display text-3xl text-text">
+                    {analytics.contactedLeads}
+                  </p>
+                  <p className="font-mono text-[11px] text-faint mt-1">
+                    Waiting reply · {analytics.dueFollowUps} due for 7-day bump
+                  </p>
+                </div>
+
+                <div className="rounded-2xl bg-surface border border-line p-5">
+                  <div className="flex items-center justify-between text-muted mb-2">
+                    <span className="font-mono text-xs">TOTAL VISITORS</span>
+                    <Users size={16} className="text-accent" />
+                  </div>
+                  <p className="font-display text-3xl text-text">
+                    {data.totalViews}
+                  </p>
+                  <p className="font-mono text-[11px] text-faint mt-1">
+                    {data.visitors.length} recent sessions logged
+                  </p>
+                </div>
+
+                <div className="rounded-2xl bg-surface border border-line p-5">
+                  <div className="flex items-center justify-between text-muted mb-2">
+                    <span className="font-mono text-xs">INBOX MESSAGES</span>
+                    <Mail size={16} className="text-accent" />
+                  </div>
+                  <p className="font-display text-3xl text-text">
+                    {data.messages.length}
+                  </p>
+                  <p className="font-mono text-[11px] text-faint mt-1">
+                    Direct portfolio form leads
+                  </p>
+                </div>
+
+                <div className="rounded-2xl bg-surface border border-line p-5">
+                  <div className="flex items-center justify-between text-muted mb-2">
+                    <span className="font-mono text-xs">CONVERSIONS / WON</span>
+                    <CheckCircle2 size={16} className="text-emerald-400" />
+                  </div>
+                  <p className="font-display text-3xl text-text">
+                    {analytics.wonOrReplied}
+                  </p>
+                  <p className="font-mono text-[11px] text-faint mt-1">
+                    Outsearch replies & closed deals
+                  </p>
+                </div>
+              </div>
+
+              {/* ANALYTICS GRAPHS ROW */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* Graph 1: 7-Day Portfolio Traffic & Activity Chart */}
+                <div className="rounded-2xl border border-line bg-surface p-6 space-y-5">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="font-mono text-[11px] uppercase tracking-wider text-accent">
+                        7-Day Telemetry
+                      </span>
+                      <h3 className="font-display text-lg text-text">
+                        Visitor & Event Activity
+                      </h3>
+                    </div>
+                    <div className="flex items-center gap-3 font-mono text-[11px] text-muted">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="h-2 w-2 rounded-full bg-accent" />
+                        Visitors
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="h-2 w-2 rounded-full bg-text/60" />
+                        Events
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Bar Chart */}
+                  <div className="h-44 flex items-end justify-between gap-2 pt-4 border-b border-line pb-2">
+                    {analytics.days.map((d) => {
+                      const vHeight = Math.max(
+                        6,
+                        Math.round((d.visitors / analytics.maxDayVal) * 100),
+                      );
+                      const aHeight = Math.max(
+                        6,
+                        Math.round((d.activity / analytics.maxDayVal) * 100),
+                      );
+                      return (
+                        <div
+                          key={d.key}
+                          className="flex-1 flex flex-col items-center gap-2 h-full justify-end"
+                        >
+                          <div className="w-full flex items-end justify-center gap-1 h-32">
+                            <div
+                              title={`${d.label}: ${d.visitors} visitors`}
+                              style={{ height: `${vHeight}%` }}
+                              className="w-2.5 sm:w-3 rounded-t bg-accent transition-all duration-500"
+                            />
+                            <div
+                              title={`${d.label}: ${d.activity} events`}
+                              style={{ height: `${aHeight}%` }}
+                              className="w-2.5 sm:w-3 rounded-t bg-text/40 transition-all duration-500"
+                            />
+                          </div>
+                          <span className="font-mono text-[10px] text-faint">
+                            {d.label}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Graph 2: Outsearch Funnel & Severity Breakdown */}
+                <div className="rounded-2xl border border-line bg-surface p-6 space-y-5">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="font-mono text-[11px] uppercase tracking-wider text-accent">
+                        Outsearch Funnel
+                      </span>
+                      <h3 className="font-display text-lg text-text">
+                        Lead Stage Distribution
+                      </h3>
+                    </div>
+                    <span className="font-mono text-xs text-muted">
+                      {analytics.totalLeads} total
+                    </span>
+                  </div>
+
+                  <div className="space-y-3.5 pt-1">
+                    {analytics.pipelineStages.map((stage) => {
+                      const pct = Math.round(
+                        (stage.count / analytics.maxStageCount) * 100,
+                      );
+                      return (
+                        <div key={stage.label} className="space-y-1.5">
+                          <div className="flex items-center justify-between font-mono text-xs">
+                            <span className="text-muted">{stage.label}</span>
+                            <span className="text-text font-medium">
+                              {stage.count}
+                            </span>
+                          </div>
+                          <div className="h-2.5 w-full rounded-full bg-bg overflow-hidden border border-line/60">
+                            <div
+                              style={{
+                                width: `${stage.count > 0 ? Math.max(8, pct) : 0}%`,
+                              }}
+                              className={`h-full rounded-full ${stage.color} transition-all duration-500`}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Website Gap Pill Summary */}
+                  <div className="pt-2 border-t border-line flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-muted">
+                    <span>
+                      No Website:{" "}
+                      <strong className="text-red-400">
+                        {analytics.noWebsiteCount}
+                      </strong>
+                    </span>
+                    <span>
+                      Needs Redesign:{" "}
+                      <strong className="text-accent">
+                        {Math.max(
+                          0,
+                          analytics.totalLeads - analytics.noWebsiteCount,
+                        )}
+                      </strong>
+                    </span>
+                    <span>
+                      Follow-Ups Due:{" "}
+                      <strong className="text-amber-300">
+                        {analytics.dueFollowUps}
+                      </strong>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* MESSAGES SECTION (Shown on Overview or Messages tab) */}
+          {(tab === "overview" || tab === "messages") && (
+            <section className="space-y-3">
+              <h2 className="font-display text-lg text-text">
+                Visitor Messages
+              </h2>
+              {data.messages.length === 0 ? (
+                <p className="rounded-2xl bg-surface border border-line p-6 text-sm text-muted">
+                  No messages recorded yet. Messages sent via your Contact form
+                  will appear here automatically.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {data.messages.map((m) => (
+                    <div
+                      key={m.id}
+                      className="rounded-2xl bg-surface border border-line p-5 flex items-start justify-between gap-4"
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium text-text text-sm">
+                            {m.name}
+                          </span>
+                          <span className="font-mono text-xs text-accent">
+                            {m.email}
+                          </span>
+                          <span className="font-mono text-[11px] text-faint">
+                            · {m.location} · {formatTime(m.time)}
+                          </span>
+                        </div>
+                        <p className="text-sm text-muted whitespace-pre-wrap leading-relaxed">
+                          {m.message}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteMessage(m.id)}
+                        title="Delete message"
+                        className="p-2 rounded-lg text-faint hover:text-red-400 hover:bg-bg transition-colors shrink-0"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* VISITORS & ACTIVITY LOGS (Shown on Overview, Visitors, or Activity tabs) */}
+          {(tab === "overview" || tab === "visitors" || tab === "activity") && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {(tab === "overview" || tab === "visitors") && (
                 <section className="space-y-3">
@@ -475,8 +987,8 @@ export default function AdminPanel({ onExit }) {
                 </section>
               )}
             </div>
-          </>
-        )}
+          )}
+        </div>
       </main>
     </div>
   );
