@@ -1,20 +1,5 @@
 import nodemailer from "nodemailer";
-
-const KV_URL = process.env.KV_REST_API_URL;
-const KV_TOKEN = process.env.KV_REST_API_TOKEN;
-const LEADS_KEY = "outreach:leads";
-
-async function redisCommand(command) {
-  const res = await fetch(`${KV_URL}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${KV_TOKEN}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(command),
-  });
-  return res.json();
-}
+import { supabase } from "../_supabase.js";
 
 function isAuthorized(req) {
   const auth = req.headers.authorization || "";
@@ -29,7 +14,7 @@ function isAuthorized(req) {
 
 async function generateFollowUpEmail(lead) {
   const apiKey = (process.env.GEMINI_API_KEY || "").trim();
-  const fallbackSubject = `Re: ${lead.draftSubject}`;
+  const fallbackSubject = `Re: ${lead.draft_subject}`;
   const fallbackBody = `Hi ${lead.name} team,\n\nJust floating this back to the top of your inbox in case last week was busy. I'd still love to share a quick homepage concept tailored for ${lead.name} to help capture more local ${lead.category} leads.\n\nNo pressure at all — just reply "yes" if you'd like me to send the preview link over.\n\nBest,\nDaryl Hans Ocao\nhttps://portfolio-darylhs.vercel.app`;
 
   if (!apiKey) return { subject: fallbackSubject, body: fallbackBody };
@@ -48,7 +33,7 @@ async function generateFollowUpEmail(lead) {
               role: "user",
               parts: [
                 {
-                  text: `Write a friendly, low-pressure 7-day follow-up cold email from Daryl Hans Ocao to ${lead.name} (${lead.category}). Reference the previous email subject "${lead.draftSubject}" and their situation: "${lead.situation}". Keep it under 90 words. Return ONLY valid JSON: {"subject":"...","body":"..."}`,
+                  text: `Write a friendly, low-pressure 7-day follow-up cold email from Daryl Hans Ocao to ${lead.name} (${lead.category}). Reference the previous email subject "${lead.draft_subject}" and their situation: "${lead.situation}". Keep it under 90 words. Return ONLY valid JSON: {"subject":"...","body":"..."}`,
                 },
               ],
             },
@@ -75,6 +60,9 @@ export default async function handler(req, res) {
   if (!isAuthorized(req)) {
     return res.status(401).json({ error: "Unauthorized" });
   }
+  if (!supabase) {
+    return res.status(500).json({ error: "Supabase is not configured." });
+  }
 
   const { id, toEmail, subject, body, isFollowUp = false } = req.body || {};
   if (!id || !toEmail) {
@@ -92,13 +80,18 @@ export default async function handler(req, res) {
   }
 
   try {
-    const data = await redisCommand(["GET", LEADS_KEY]);
-    const leads = data?.result ? JSON.parse(data.result) : [];
-    const lead = leads.find((l) => l.id === id);
-    if (!lead) return res.status(404).json({ error: "Lead not found." });
+    const { data: lead, error: fetchErr } = await supabase
+      .from("outreach_leads")
+      .select("*")
+      .eq("id", id)
+      .single();
 
-    let finalSubject = subject || lead.draftSubject;
-    let finalBody = body || lead.draftBody;
+    if (fetchErr || !lead) {
+      return res.status(404).json({ error: "Lead not found." });
+    }
+
+    let finalSubject = subject || lead.draft_subject;
+    let finalBody = body || lead.draft_body;
 
     if (isFollowUp && !body) {
       const followUp = await generateFollowUpEmail(lead);
@@ -108,10 +101,7 @@ export default async function handler(req, res) {
 
     const transporter = nodemailer.createTransport({
       service: "gmail",
-      auth: {
-        user: gmailUser,
-        pass: gmailPass,
-      },
+      auth: { user: gmailUser, pass: gmailPass },
     });
 
     await transporter.sendMail({
@@ -124,20 +114,18 @@ export default async function handler(req, res) {
     const nowIso = new Date().toISOString();
     const nextStatus = isFollowUp ? "followed_up" : "contacted";
 
-    const updatedLeads = leads.map((l) =>
-      l.id === id
-        ? {
-            ...l,
-            email: toEmail,
-            status: nextStatus,
-            lastContactedAt: nowIso,
-            followUpDue: false,
-            lastEmailSubject: finalSubject,
-          }
-        : l,
-    );
+    const { error: updateErr } = await supabase
+      .from("outreach_leads")
+      .update({
+        email: toEmail,
+        status: nextStatus,
+        last_contacted_at: nowIso,
+        last_email_subject: finalSubject,
+        updated_at: nowIso,
+      })
+      .eq("id", id);
 
-    await redisCommand(["SET", LEADS_KEY, JSON.stringify(updatedLeads)]);
+    if (updateErr) throw updateErr;
 
     return res.status(200).json({
       ok: true,

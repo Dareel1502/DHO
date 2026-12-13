@@ -1,27 +1,13 @@
 import crypto from "crypto";
-
-const REDIS_URL =
-  process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-const REDIS_TOKEN =
-  process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-
-async function redisCommand(commandArgs) {
-  if (!REDIS_URL || !REDIS_TOKEN) return null;
-  const res = await fetch(`${REDIS_URL}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${REDIS_TOKEN}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(commandArgs),
-  });
-  const data = await res.json();
-  return data.result;
-}
+import { supabase } from "./_supabase.js";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
+  }
+
+  if (!supabase) {
+    return res.status(500).json({ error: "Supabase is not configured." });
   }
 
   try {
@@ -37,56 +23,48 @@ export default async function handler(req, res) {
       : "Desktop";
 
     if (type === "pageview") {
-      await redisCommand(["INCR", "portfolio:total_views"]);
-      const visitorEntry = JSON.stringify({
+      const { error: vErr } = await supabase.from("portfolio_visitors").insert({
         id: crypto.randomUUID(),
-        time: now,
         location: `${city}, ${country}`,
         device,
         referrer: payload.referrer || "Direct",
         path: payload.path || "/",
+        created_at: now,
       });
-      await redisCommand(["LPUSH", "portfolio:visitors", visitorEntry]);
-      await redisCommand(["LTRIM", "portfolio:visitors", "0", "99"]);
+      if (vErr) throw vErr;
 
-      const activityEntry = JSON.stringify({
+      await supabase.from("portfolio_activity").insert({
         id: crypto.randomUUID(),
-        time: now,
-        kind: "visit",
+        event_type: "visit",
         label: `New visitor from ${city}, ${country} (${device})`,
+        created_at: now,
       });
-      await redisCommand(["LPUSH", "portfolio:activity", activityEntry]);
-      await redisCommand(["LTRIM", "portfolio:activity", "0", "149"]);
     } else if (type === "message") {
-      const msgEntry = JSON.stringify({
+      const { error: mErr } = await supabase.from("portfolio_messages").insert({
         id: crypto.randomUUID(),
-        time: now,
         name: String(payload.name || "Anonymous").slice(0, 100),
         email: String(payload.email || "").slice(0, 120),
         message: String(payload.message || "").slice(0, 2000),
         location: `${city}, ${country}`,
-        read: false,
+        replied: false,
+        created_at: now,
       });
-      await redisCommand(["LPUSH", "portfolio:messages", msgEntry]);
-      await redisCommand(["LTRIM", "portfolio:messages", "0", "99"]);
+      if (mErr) throw mErr;
 
-      const activityEntry = JSON.stringify({
+      await supabase.from("portfolio_activity").insert({
         id: crypto.randomUUID(),
-        time: now,
-        kind: "message",
+        event_type: "message",
         label: `New message from ${payload.name || "Visitor"} (${payload.email || "no email"})`,
+        created_at: now,
       });
-      await redisCommand(["LPUSH", "portfolio:activity", activityEntry]);
-      await redisCommand(["LTRIM", "portfolio:activity", "0", "149"]);
     } else if (type === "activity") {
-      const activityEntry = JSON.stringify({
+      const { error: aErr } = await supabase.from("portfolio_activity").insert({
         id: crypto.randomUUID(),
-        time: now,
-        kind: payload.kind || "event",
+        event_type: payload.kind || "event",
         label: String(payload.label || "Portfolio interaction").slice(0, 180),
+        created_at: now,
       });
-      await redisCommand(["LPUSH", "portfolio:activity", activityEntry]);
-      await redisCommand(["LTRIM", "portfolio:activity", "0", "149"]);
+      if (aErr) throw aErr;
     }
 
     return res.status(200).json({ ok: true });

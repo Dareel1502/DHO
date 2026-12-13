@@ -1,19 +1,5 @@
 import nodemailer from "nodemailer";
-
-const KV_URL = process.env.KV_REST_API_URL;
-const KV_TOKEN = process.env.KV_REST_API_TOKEN;
-
-async function redisCommand(command) {
-  const res = await fetch(`${KV_URL}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${KV_TOKEN}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(command),
-  });
-  return res.json();
-}
+import { supabase } from "../_supabase.js";
 
 function isAuthorized(req) {
   const auth = req.headers.authorization || "";
@@ -122,28 +108,15 @@ export default async function handler(req, res) {
       text: body,
     });
 
-    // Mark message as replied in Redis
-    if (KV_URL && KV_TOKEN && id) {
-      for (const key of ["portfolio:messages", "admin:messages", "messages"]) {
-        const existing = await redisCommand(["GET", key]);
-        if (existing?.result) {
-          const list = JSON.parse(existing.result);
-          if (Array.isArray(list)) {
-            const updated = list.map((m) =>
-              m.id === id
-                ? {
-                    ...m,
-                    replied: true,
-                    repliedAt: new Date().toISOString(),
-                    lastReply: body,
-                  }
-                : m,
-            );
-            await redisCommand(["SET", key, JSON.stringify(updated)]);
-            break;
-          }
-        }
-      }
+    if (supabase && id) {
+      await supabase
+        .from("portfolio_messages")
+        .update({
+          replied: true,
+          replied_at: new Date().toISOString(),
+          last_reply: body,
+        })
+        .eq("id", id);
     }
 
     return res.status(200).json({ ok: true, sentFrom: gmailUser });

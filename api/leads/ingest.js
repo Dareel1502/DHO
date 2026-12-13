@@ -1,25 +1,10 @@
-const KV_URL = process.env.KV_REST_API_URL;
-const KV_TOKEN = process.env.KV_REST_API_TOKEN;
-const LEADS_KEY = "outreach:leads";
-
-async function redisCommand(command) {
-  const res = await fetch(`${KV_URL}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${KV_TOKEN}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(command),
-  });
-  return res.json();
-}
+import { supabase } from "../_supabase.js";
 
 async function analyzeAndDraftLead(place) {
   const apiKey = (process.env.GEMINI_API_KEY || "").trim();
   const hasWebsite = Boolean(place.website && place.website.trim());
   const reviews = Number(place.reviewsCount || place.totalScore || 0);
 
-  // Rule-based baseline severity
   let severity =
     !hasWebsite && reviews >= 15 ? "CRITICAL" : !hasWebsite ? "HIGH" : "MEDIUM";
   let situation = !hasWebsite
@@ -91,13 +76,15 @@ export default async function handler(req, res) {
   if (secret !== process.env.ADMIN_SECRET && secret !== process.env.ADMIN_PIN) {
     return res.status(401).json({ error: "Invalid ingest secret" });
   }
+  if (!supabase) {
+    return res.status(500).json({ error: "Supabase is not configured." });
+  }
 
   try {
     let items = Array.isArray(req.body)
       ? req.body
       : req.body?.items || req.body?.leads || [];
 
-    // If triggered directly by Apify's ACTOR.RUN.SUCCEEDED webhook, fetch the dataset items
     if (items.length === 0 && req.body?.resource?.defaultDatasetId) {
       const dsId = req.body.resource.defaultDatasetId;
       const dsRes = await fetch(
@@ -108,20 +95,18 @@ export default async function handler(req, res) {
       items = await dsRes.json();
     }
 
-    // Filter for growing businesses (at least 3 reviews) that either lack a website or have an upgradable one
     const qualified = (Array.isArray(items) ? items : [])
       .filter((p) => p?.title && Number(p.reviewsCount || 0) >= 3)
       .slice(0, 15);
 
-    const existingData = await redisCommand(["GET", LEADS_KEY]);
-    const existingLeads = existingData?.result
-      ? JSON.parse(existingData.result)
-      : [];
+    const { data: existingRows } = await supabase
+      .from("outreach_leads")
+      .select("name");
     const existingNames = new Set(
-      existingLeads.map((l) => l.name.toLowerCase()),
+      (existingRows || []).map((r) => r.name.toLowerCase()),
     );
 
-    const newLeads = [];
+    const rowsToInsert = [];
     for (const place of qualified) {
       if (existingNames.has(place.title.toLowerCase())) continue;
 
@@ -129,7 +114,7 @@ export default async function handler(req, res) {
       const email =
         (Array.isArray(place.emails) && place.emails[0]) || place.email || "";
 
-      newLeads.push({
+      rowsToInsert.push({
         id: `lead_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         name: place.title,
         category: place.categoryName || place.category || "Local Business",
@@ -138,22 +123,26 @@ export default async function handler(req, res) {
         email,
         website: place.website || "",
         rating: place.totalScore || null,
-        reviewsCount: Number(place.reviewsCount || 0),
-        googleMapsUrl: place.url || "",
+        reviews_count: Number(place.reviewsCount || 0),
+        google_maps_url: place.url || "",
         severity: aiAudit.severity,
         situation: aiAudit.situation,
-        draftSubject: aiAudit.draftSubject,
-        draftBody: aiAudit.draftBody,
-        status: "new", // new | contacted | followed_up | replied | won
-        createdAt: new Date().toISOString(),
-        lastContactedAt: null,
+        draft_subject: aiAudit.draftSubject,
+        draft_body: aiAudit.draftBody,
+        status: "new",
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
       });
     }
 
-    const merged = [...newLeads, ...existingLeads].slice(0, 200);
-    await redisCommand(["SET", LEADS_KEY, JSON.stringify(merged)]);
+    if (rowsToInsert.length > 0) {
+      const { error } = await supabase
+        .from("outreach_leads")
+        .insert(rowsToInsert);
+      if (error) throw error;
+    }
 
-    return res.status(200).json({ ok: true, added: newLeads.length });
+    return res.status(200).json({ ok: true, added: rowsToInsert.length });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }

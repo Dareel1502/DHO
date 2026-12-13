@@ -1,9 +1,6 @@
 import crypto from "crypto";
+import { supabase } from "./_supabase.js";
 
-const REDIS_URL =
-  process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-const REDIS_TOKEN =
-  process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 const ADMIN_PIN = process.env.ADMIN_PIN || "123456";
 const ADMIN_SECRET = process.env.ADMIN_SECRET || "portfolio-admin-secret";
 
@@ -28,20 +25,6 @@ function verifyToken(token) {
   return sig === expected;
 }
 
-async function redisCommand(commandArgs) {
-  if (!REDIS_URL || !REDIS_TOKEN) return null;
-  const res = await fetch(`${REDIS_URL}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${REDIS_TOKEN}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(commandArgs),
-  });
-  const data = await res.json();
-  return data.result;
-}
-
 export default async function handler(req, res) {
   if (req.method === "POST") {
     const { pin, action, id } = req.body || {};
@@ -60,19 +43,15 @@ export default async function handler(req, res) {
     }
 
     if (action === "delete_message" && id) {
-      const rawMessages =
-        (await redisCommand(["LRANGE", "portfolio:messages", "0", "99"])) || [];
-      const filtered = rawMessages.filter((item) => {
-        try {
-          return JSON.parse(item).id !== id;
-        } catch {
-          return true;
-        }
-      });
-      await redisCommand(["DEL", "portfolio:messages"]);
-      if (filtered.length > 0) {
-        await redisCommand(["RPUSH", "portfolio:messages", ...filtered]);
+      if (!supabase) {
+        return res.status(500).json({ error: "Supabase not configured." });
       }
+      const { error } = await supabase
+        .from("portfolio_messages")
+        .delete()
+        .eq("id", id);
+
+      if (error) return res.status(500).json({ error: error.message });
       return res.status(200).json({ ok: true });
     }
 
@@ -86,32 +65,62 @@ export default async function handler(req, res) {
       return res.status(401).json({ error: "Unauthorized" });
     }
 
-    const totalViews =
-      Number(await redisCommand(["GET", "portfolio:total_views"])) || 0;
-    const rawVisitors =
-      (await redisCommand(["LRANGE", "portfolio:visitors", "0", "49"])) || [];
-    const rawMessages =
-      (await redisCommand(["LRANGE", "portfolio:messages", "0", "49"])) || [];
-    const rawActivity =
-      (await redisCommand(["LRANGE", "portfolio:activity", "0", "79"])) || [];
+    if (!supabase) {
+      return res.status(200).json({
+        connected: false,
+        totalViews: 0,
+        visitors: [],
+        messages: [],
+        activity: [],
+      });
+    }
 
-    const parseList = (list) =>
-      list
-        .map((item) => {
-          try {
-            return JSON.parse(item);
-          } catch {
-            return null;
-          }
-        })
-        .filter(Boolean);
+    const [viewsRes, visitorsRes, messagesRes, activityRes] = await Promise.all(
+      [
+        supabase
+          .from("portfolio_visitors")
+          .select("*", { count: "exact", head: true }),
+        supabase
+          .from("portfolio_visitors")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(50),
+        supabase
+          .from("portfolio_messages")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(50),
+        supabase
+          .from("portfolio_activity")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(80),
+      ],
+    );
+
+    const visitors = (visitorsRes.data || []).map((v) => ({
+      ...v,
+      time: v.created_at,
+    }));
+
+    const messages = (messagesRes.data || []).map((m) => ({
+      ...m,
+      time: m.created_at,
+      repliedAt: m.replied_at,
+      lastReply: m.last_reply,
+    }));
+
+    const activity = (activityRes.data || []).map((a) => ({
+      ...a,
+      time: a.created_at,
+    }));
 
     return res.status(200).json({
-      connected: Boolean(REDIS_URL && REDIS_TOKEN),
-      totalViews,
-      visitors: parseList(rawVisitors),
-      messages: parseList(rawMessages),
-      activity: parseList(rawActivity),
+      connected: true,
+      totalViews: viewsRes.count || visitors.length,
+      visitors,
+      messages,
+      activity,
     });
   }
 
