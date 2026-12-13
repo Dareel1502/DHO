@@ -21,6 +21,8 @@ import {
   Clock,
   CheckCircle2,
   Hammer,
+  Reply,
+  Send,
 } from "lucide-react";
 import OutsearchTab from "./OutsearchTab";
 
@@ -44,6 +46,14 @@ export default function AdminPanel({ onExit }) {
     activity: [],
   });
   const [leads, setLeads] = useState([]);
+
+  // Client Reply Modal State (sends via pysnc15@gmail.com)
+  const [replyTarget, setReplyTarget] = useState(null);
+  const [replySubject, setReplySubject] = useState("");
+  const [replyBody, setReplyBody] = useState("");
+  const [draftingReply, setDraftingReply] = useState(false);
+  const [sendingReply, setSendingReply] = useState(false);
+  const [replyNotice, setReplyNotice] = useState("");
 
   const fetchDashboard = async (activeToken = token) => {
     if (!activeToken) return;
@@ -123,6 +133,81 @@ export default function AdminPanel({ onExit }) {
       ...prev,
       messages: prev.messages.filter((m) => m.id !== id),
     }));
+  };
+
+  const openReplyModal = (msg) => {
+    setReplyTarget(msg);
+    setReplySubject(`Re: Your message on Daryl Hans Ocao's Portfolio`);
+    setReplyBody(
+      `Hi ${msg.name},\n\nThanks for reaching out! I reviewed your message and would love to help.\n\nBest,\nDaryl Hans Ocao\nhttps://portfolio-darylhs.vercel.app`,
+    );
+  };
+
+  const handleAiDraftReply = async () => {
+    if (!replyTarget) return;
+    setDraftingReply(true);
+    try {
+      const res = await fetch("/api/messages/reply", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          generateDraft: true,
+          clientName: replyTarget.name,
+          toEmail: replyTarget.email,
+          originalMessage: replyTarget.message,
+        }),
+      });
+      const json = await res.json();
+      if (json.subject) setReplySubject(json.subject);
+      if (json.body) setReplyBody(json.body);
+    } finally {
+      setDraftingReply(false);
+    }
+  };
+
+  const handleSendReply = async (e) => {
+    e.preventDefault();
+    if (!replyTarget || !replyBody.trim()) return;
+    setSendingReply(true);
+    try {
+      const res = await fetch("/api/messages/reply", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          id: replyTarget.id,
+          toEmail: replyTarget.email,
+          clientName: replyTarget.name,
+          subject: replySubject,
+          body: replyBody,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Reply failed");
+
+      setData((prev) => ({
+        ...prev,
+        messages: prev.messages.map((m) =>
+          m.id === replyTarget.id
+            ? { ...m, replied: true, repliedAt: new Date().toISOString() }
+            : m,
+        ),
+      }));
+      setReplyNotice(
+        `Reply sent via pysnc15@gmail.com to ${replyTarget.email}`,
+      );
+      setReplyTarget(null);
+      setTimeout(() => setReplyNotice(""), 5000);
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      setSendingReply(false);
+    }
   };
 
   const handleLogout = () => {
@@ -859,9 +944,17 @@ export default function AdminPanel({ onExit }) {
           {/* MESSAGES SECTION (Shown on Overview or Messages tab) */}
           {(tab === "overview" || tab === "messages") && (
             <section className="space-y-3">
-              <h2 className="font-display text-lg text-text">
-                Visitor Messages
-              </h2>
+              <div className="flex items-center justify-between">
+                <h2 className="font-display text-lg text-text">
+                  Visitor Messages
+                </h2>
+                {replyNotice && (
+                  <span className="font-mono text-xs text-accent">
+                    ✓ {replyNotice}
+                  </span>
+                )}
+              </div>
+
               {data.messages.length === 0 ? (
                 <p className="rounded-2xl bg-surface border border-line p-6 text-sm text-muted">
                   No messages recorded yet. Messages sent via your Contact form
@@ -872,7 +965,7 @@ export default function AdminPanel({ onExit }) {
                   {data.messages.map((m) => (
                     <div
                       key={m.id}
-                      className="rounded-2xl bg-surface border border-line p-5 flex items-start justify-between gap-4"
+                      className="rounded-2xl bg-surface border border-line p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4"
                     >
                       <div className="space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2">
@@ -882,6 +975,11 @@ export default function AdminPanel({ onExit }) {
                           <span className="font-mono text-xs text-accent">
                             {m.email}
                           </span>
+                          {m.replied && (
+                            <span className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-400">
+                              REPLIED
+                            </span>
+                          )}
                           <span className="font-mono text-[11px] text-faint">
                             · {m.location} · {formatTime(m.time)}
                           </span>
@@ -890,19 +988,124 @@ export default function AdminPanel({ onExit }) {
                           {m.message}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteMessage(m.id)}
-                        title="Delete message"
-                        className="p-2 rounded-lg text-faint hover:text-red-400 hover:bg-bg transition-colors shrink-0"
-                      >
-                        <Trash2 size={15} />
-                      </button>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => openReplyModal(m)}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-text text-bg px-3.5 py-2 font-mono text-xs font-medium hover:bg-accent transition-colors"
+                        >
+                          <Reply size={13} />
+                          Reply
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteMessage(m.id)}
+                          title="Delete message"
+                          className="p-2 rounded-xl text-faint hover:text-red-400 hover:bg-bg transition-colors"
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
               )}
             </section>
+          )}
+
+          {/* CLIENT REPLY MODAL (Sends via pysnc15@gmail.com) */}
+          {replyTarget && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+              <form
+                onSubmit={handleSendReply}
+                className="w-full max-w-xl rounded-2xl border border-line bg-surface p-6 sm:p-8 space-y-4 shadow-2xl"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <span className="font-mono text-[11px] uppercase tracking-wider text-accent">
+                      Replying via pysnc15@gmail.com
+                    </span>
+                    <h3 className="font-display text-xl text-text">
+                      Reply to {replyTarget.name}
+                    </h3>
+                    <p className="font-mono text-xs text-muted">
+                      To: {replyTarget.email}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setReplyTarget(null)}
+                    className="font-mono text-xs text-muted hover:text-text"
+                  >
+                    ✕ Close
+                  </button>
+                </div>
+
+                {/* Original Client Message Preview */}
+                <div className="rounded-xl border border-line bg-bg/80 p-3.5 font-mono text-xs text-muted max-h-28 overflow-y-auto">
+                  <span className="text-[10px] uppercase text-faint block mb-1">
+                    Client wrote:
+                  </span>
+                  {replyTarget.message}
+                </div>
+
+                <div className="space-y-3">
+                  <div>
+                    <label className="block font-mono text-[11px] text-muted mb-1">
+                      Subject
+                    </label>
+                    <input
+                      type="text"
+                      value={replySubject}
+                      onChange={(e) => setReplySubject(e.target.value)}
+                      className="w-full rounded-xl border border-line bg-bg px-3.5 py-2 font-mono text-xs text-text focus:border-accent focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="font-mono text-[11px] text-muted">
+                        Your Reply
+                      </label>
+                      <button
+                        type="button"
+                        disabled={draftingReply}
+                        onClick={handleAiDraftReply}
+                        className="inline-flex items-center gap-1 font-mono text-[11px] text-accent hover:underline disabled:opacity-50"
+                      >
+                        <Sparkles size={12} />
+                        {draftingReply ? "Drafting..." : "AI Draft Reply"}
+                      </button>
+                    </div>
+                    <textarea
+                      rows={6}
+                      value={replyBody}
+                      onChange={(e) => setReplyBody(e.target.value)}
+                      className="w-full rounded-xl border border-line bg-bg p-3.5 font-mono text-xs leading-relaxed text-text focus:border-accent focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-end gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setReplyTarget(null)}
+                    className="rounded-xl border border-line bg-bg px-4 py-2 font-mono text-xs text-muted hover:text-text"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={sendingReply || !replyBody.trim()}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-text text-bg px-5 py-2 font-mono text-xs font-medium hover:bg-accent disabled:opacity-50"
+                  >
+                    <Send size={13} />
+                    {sendingReply ? "Sending..." : "Send Reply via Gmail"}
+                  </button>
+                </div>
+              </form>
+            </div>
           )}
 
           {/* VISITORS & ACTIVITY LOGS (Shown on Overview, Visitors, or Activity tabs) */}
