@@ -1,4 +1,5 @@
 import React from "react";
+import { about } from "../content";
 
 const TECH_ROWS = [
   {
