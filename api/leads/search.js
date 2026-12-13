@@ -22,6 +22,7 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "Niche and location are required." });
   }
 
+  const limit = Math.max(1, Math.min(100, Number(maxResults) || 15));
   const apifyToken = process.env.APIFY_API_TOKEN;
   if (!apifyToken) {
     return res
@@ -34,7 +35,7 @@ export default async function handler(req, res) {
     const protocol = host?.includes("localhost") ? "http" : "https";
     const ingestUrl = `${protocol}://${host}/api/leads/ingest?secret=${encodeURIComponent(
       process.env.ADMIN_SECRET || process.env.ADMIN_PIN,
-    )}`;
+    )}&limit=${limit}`;
 
     // Route through Make.com webhook if configured, otherwise directly to Vercel ingest
     const targetWebhook = process.env.MAKE_WEBHOOK_URL || ingestUrl;
@@ -51,14 +52,14 @@ export default async function handler(req, res) {
     const apifyRes = await fetch(
       `https://api.apify.com/v2/acts/compass~crawler-google-places/runs?token=${encodeURIComponent(
         apifyToken,
-      )}&webhooks=${webhooks}`,
+      )}&maxItems=${limit}&webhooks=${webhooks}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           searchStringsArray: [query],
           locationQuery: location,
-          maxCrawledPlacesPerSearch: Number(maxResults),
+          maxCrawledPlacesPerSearch: limit,
           language: "en",
           scrapeEmails: true,
         }),
@@ -75,7 +76,8 @@ export default async function handler(req, res) {
     return res.status(200).json({
       ok: true,
       runId: runData?.data?.id,
-      message: `Apify scraping "${query}" in ${location}. Filtered leads will appear automatically in ~30–60s.`,
+      limit,
+      message: `Apify scraping strictly up to ${limit} "${query}" leads in ${location}.`,
     });
   } catch (err) {
     return res.status(500).json({ error: err.message });

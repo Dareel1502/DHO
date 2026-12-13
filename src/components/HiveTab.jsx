@@ -35,46 +35,92 @@ function BeeBotAvatar({ role, active, label, task }) {
           : "border-line bg-bg/80"
       }`}
     >
+      <style>{`
+        @keyframes beeWingLeft {
+          0%, 100% { transform: rotate(-18deg); }
+          50% { transform: rotate(-42deg); }
+        }
+        @keyframes beeWingRight {
+          0%, 100% { transform: rotate(18deg); }
+          50% { transform: rotate(42deg); }
+        }
+        @keyframes beeHover {
+          0%, 100% { transform: translateY(0px); }
+          50% { transform: translateY(-4px); }
+        }
+      `}</style>
+
       <div className="flex items-center gap-3">
         {/* Animated Robotic Bee SVG matching PortfolioBot aesthetic */}
         <div
-          className={`relative w-12 h-12 shrink-0 flex items-center justify-center ${
-            active ? "animate-bounce" : ""
-          }`}
+          style={{
+            animation: active ? "beeHover 0.7s ease-in-out infinite" : "none",
+          }}
+          className="relative w-12 h-12 shrink-0 flex items-center justify-center"
         >
           <svg viewBox="0 0 72 64" className="w-12 h-12 overflow-visible">
             {/* Hover Shadow */}
             <ellipse
               cx="36"
               cy="60"
-              rx={active ? "9" : "13"}
+              rx={active ? "8" : "13"}
               ry="2.5"
               className="fill-black/30 transition-all"
             />
 
-            {/* Left & Right Mechanical Bee Wings (Flutter faster when active) */}
-            <ellipse
-              cx="16"
-              cy="22"
-              rx="11"
-              ry="6"
-              transform="rotate(-24 16 22)"
-              className={`fill-accent/25 stroke-accent transition-transform origin-right ${
-                active ? "animate-ping" : ""
-              }`}
-              strokeWidth="1.5"
-            />
-            <ellipse
-              cx="56"
-              cy="22"
-              rx="11"
-              ry="6"
-              transform="rotate(24 56 22)"
-              className={`fill-accent/25 stroke-accent transition-transform origin-left ${
-                active ? "animate-ping" : ""
-              }`}
-              strokeWidth="1.5"
-            />
+            {/* Left Mechanical Wing anchored cleanly to shoulder (19, 25) */}
+            <g
+              style={{
+                transformOrigin: "19px 25px",
+                animation: active
+                  ? "beeWingLeft 0.16s ease-in-out infinite"
+                  : "beeWingLeft 2.4s ease-in-out infinite",
+              }}
+            >
+              <ellipse
+                cx="10"
+                cy="21"
+                rx="10"
+                ry="5.5"
+                className="fill-accent/25 stroke-accent"
+                strokeWidth="1.5"
+              />
+              <line
+                x1="18"
+                y1="24"
+                x2="4"
+                y2="20"
+                className="stroke-accent/70"
+                strokeWidth="1"
+              />
+            </g>
+
+            {/* Right Mechanical Wing anchored cleanly to shoulder (53, 25) */}
+            <g
+              style={{
+                transformOrigin: "53px 25px",
+                animation: active
+                  ? "beeWingRight 0.16s ease-in-out infinite"
+                  : "beeWingRight 2.4s ease-in-out infinite",
+              }}
+            >
+              <ellipse
+                cx="62"
+                cy="21"
+                rx="10"
+                ry="5.5"
+                className="fill-accent/25 stroke-accent"
+                strokeWidth="1.5"
+              />
+              <line
+                x1="54"
+                y1="24"
+                x2="68"
+                y2="20"
+                className="stroke-accent/70"
+                strokeWidth="1"
+              />
+            </g>
 
             {/* Twin Bee Antennae */}
             <path

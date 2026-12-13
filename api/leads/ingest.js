@@ -1,5 +1,8 @@
 import { supabase } from "../_supabase.js";
 
+// Track completed Apify runIds in memory so duplicate webhook retries never insert extra leads
+const completedRuns = new Set();
+
 async function analyzeAndDraftLead(place) {
   const apiKey = (process.env.GEMINI_API_KEY || "").trim();
   const hasWebsite = Boolean(place.website && place.website.trim());
@@ -8,14 +11,14 @@ async function analyzeAndDraftLead(place) {
   let severity =
     !hasWebsite && reviews >= 15 ? "CRITICAL" : !hasWebsite ? "HIGH" : "MEDIUM";
   let situation = !hasWebsite
-    ? `Active business (${reviews} reviews) with NO website — losing high-intent local search traffic.`
-    : `Has website (${place.website}) — opportunity for modern conversion-focused redesign & multi-city local SEO.`;
+    ? `Active business (${reviews} reviews) with NO website - losing high-intent local search traffic.`
+    : `Has website (${place.website}) - opportunity for modern conversion-focused redesign & multi-city local SEO.`;
 
   let draftSubject = !hasWebsite
     ? `Quick question about ${place.title}'s online presence`
     : `Idea to turn more ${place.city || "local"} searches into booked jobs for ${place.title}`;
 
-  let draftBody = `Hi ${place.title} team,\n\nI came across your profile on Google (${reviews} reviews — great reputation!). I noticed ${
+  let draftBody = `Hi ${place.title} team,\n\nI came across your profile on Google (${reviews} reviews - great reputation!). I noticed ${
     !hasWebsite
       ? "you don't currently have a website linked, which means local customers searching on Google are likely clicking competitors first."
       : "your current website has room to convert more mobile visitors into direct quote requests."
@@ -80,6 +83,20 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: "Supabase is not configured." });
   }
 
+  const limit = Math.max(
+    1,
+    Math.min(100, Number(req.query.limit || req.body?.limit || 15)),
+  );
+  const runId = req.body?.resource?.id || req.body?.runId || null;
+
+  if (runId && completedRuns.has(runId)) {
+    return res.status(200).json({
+      ok: true,
+      added: 0,
+      message: "Run already ingested up to limit.",
+    });
+  }
+
   try {
     let items = Array.isArray(req.body)
       ? req.body
@@ -88,16 +105,18 @@ export default async function handler(req, res) {
     if (items.length === 0 && req.body?.resource?.defaultDatasetId) {
       const dsId = req.body.resource.defaultDatasetId;
       const dsRes = await fetch(
-        `https://api.apify.com/v2/datasets/${dsId}/items?token=${encodeURIComponent(
+        `https://api.apify.com/v2/datasets/${dsId}/items?limit=${limit}&token=${encodeURIComponent(
           process.env.APIFY_API_TOKEN || "",
         )}`,
       );
       items = await dsRes.json();
     }
 
-    const qualified = (Array.isArray(items) ? items : [])
-      .filter((p) => p?.title && Number(p.reviewsCount || 0) >= 3)
-      .slice(0, 15);
+    // Enforce strict cap on incoming items before qualification & insert
+    const cappedItems = (Array.isArray(items) ? items : []).slice(0, limit);
+    const qualified = cappedItems.filter(
+      (p) => p?.title && Number(p.reviewsCount || 0) >= 3,
+    );
 
     const { data: existingRows } = await supabase
       .from("outreach_leads")
@@ -108,6 +127,7 @@ export default async function handler(req, res) {
 
     const rowsToInsert = [];
     for (const place of qualified) {
+      if (rowsToInsert.length >= limit) break;
       if (existingNames.has(place.title.toLowerCase())) continue;
 
       const aiAudit = await analyzeAndDraftLead(place);
@@ -142,7 +162,15 @@ export default async function handler(req, res) {
       if (error) throw error;
     }
 
-    return res.status(200).json({ ok: true, added: rowsToInsert.length });
+    if (runId) {
+      completedRuns.add(runId);
+    }
+
+    return res.status(200).json({
+      ok: true,
+      added: rowsToInsert.length,
+      limit,
+    });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
