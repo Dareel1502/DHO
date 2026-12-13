@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ContactModalProvider } from "./context/ContactModalContext";
+import TechStack from "./components/TechStack";
 import Nav from "./components/Nav";
 import Hero from "./components/Hero";
 import Stats from "./components/Stats";
@@ -77,6 +78,7 @@ export default function App() {
             <Stats />
             <Work />
             <Services />
+            <TechStack />
             <Experience />
             <Testimonials />
             <Certificates />
