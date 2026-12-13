@@ -13,7 +13,9 @@ import {
   Smartphone,
   Monitor,
   Loader2,
+  Radar,
 } from "lucide-react";
+import OutsearchTab from "./OutsearchTab";
 
 const TOKEN_KEY = "daryl_admin_token";
 
@@ -140,7 +142,7 @@ export default function AdminPanel({ onExit }) {
           </h1>
           <p className="text-sm text-muted mb-6">
             Enter your Admin Secret PIN to monitor visitors, messages, and live
-            portfolio activity.
+            outreach campaigns.
           </p>
 
           <form onSubmit={handleLogin} className="space-y-4">
@@ -186,51 +188,106 @@ export default function AdminPanel({ onExit }) {
     );
   }
 
+  const navItems = [
+    { id: "overview", label: "Overview" },
+    { id: "outsearch", label: "Outsearch", accent: true },
+    { id: "messages", label: `Messages (${data.messages.length})` },
+    { id: "visitors", label: `Visitors (${data.visitors.length})` },
+    { id: "activity", label: `Activity (${data.activity.length})` },
+  ];
+
   return (
     <div className="min-h-screen bg-bg text-text">
-      <header className="sticky top-0 z-30 bg-bg/90 backdrop-blur border-b border-line">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+      {/* Portfolio-Style Sticky Navigation Bar */}
+      <header className="sticky top-0 z-30 bg-bg/85 backdrop-blur-md border-b border-line">
+        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
+          {/* Left: Portfolio Brand Handle */}
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={onExit}
-              className="inline-flex items-center gap-1.5 font-mono text-xs px-3 py-1.5 rounded-lg border border-line text-muted hover:text-text hover:border-accent transition-colors"
+              className="inline-flex items-center gap-2 font-mono text-sm text-text hover:text-accent transition-colors"
             >
-              <ArrowLeft size={14} />
-              Portfolio
+              <span className="h-2 w-2 rounded-full bg-accent" />
+              <span>daryl.ocao</span>
+              <span className="text-faint">/</span>
+              <span className="text-xs text-accent">admin</span>
             </button>
-            <div>
-              <span className="font-mono text-[11px] uppercase tracking-wider text-accent block">
-                Backend Monitor
-              </span>
-              <h1 className="font-display text-lg text-text">
-                Portfolio Command Center
-              </h1>
-            </div>
           </div>
 
+          {/* Center: Portfolio-Style Pill Nav */}
+          <nav className="hidden md:flex items-center gap-1 rounded-full bg-surface/90 border border-line p-1">
+            {navItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`inline-flex items-center gap-1.5 font-mono text-xs px-3.5 py-1.5 rounded-full transition-colors ${
+                  tab === item.id
+                    ? "bg-text text-bg font-medium"
+                    : item.accent
+                      ? "text-accent hover:bg-bg/60"
+                      : "text-muted hover:text-text"
+                }`}
+              >
+                {item.id === "outsearch" && <Radar size={12} />}
+                {item.label}
+              </button>
+            ))}
+          </nav>
+
+          {/* Right: Actions */}
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onExit}
+              className="inline-flex items-center gap-1.5 font-mono text-xs px-3 py-1.5 rounded-full border border-line text-muted hover:text-text hover:border-accent transition-colors"
+            >
+              <ArrowLeft size={13} />
+              <span className="hidden sm:inline">Portfolio</span>
+            </button>
             <button
               type="button"
               onClick={() => fetchDashboard()}
               disabled={loadingData}
-              className="inline-flex items-center gap-1.5 font-mono text-xs px-3.5 py-2 rounded-lg bg-surface border border-line text-text hover:border-accent transition-colors"
+              title="Refresh data"
+              className="inline-flex items-center gap-1.5 font-mono text-xs px-3 py-1.5 rounded-full bg-surface border border-line text-text hover:border-accent transition-colors"
             >
               <RefreshCw
                 size={13}
                 className={loadingData ? "animate-spin text-accent" : ""}
               />
-              Refresh
+              <span className="hidden sm:inline">Refresh</span>
             </button>
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 font-mono text-xs px-3.5 py-2 rounded-lg border border-line text-muted hover:text-red-400 hover:border-red-400/50 transition-colors"
+              title="Lock dashboard"
+              className="inline-flex items-center gap-1.5 font-mono text-xs px-3 py-1.5 rounded-full border border-line text-muted hover:text-red-400 hover:border-red-400/50 transition-colors"
             >
               <LogOut size={13} />
-              Lock
+              <span className="hidden sm:inline">Lock</span>
             </button>
           </div>
+        </div>
+
+        {/* Mobile Sub-Nav */}
+        <div className="flex md:hidden items-center gap-1.5 overflow-x-auto px-6 py-2.5 border-t border-line/60">
+          {navItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              className={`shrink-0 inline-flex items-center gap-1.5 font-mono text-xs px-3.5 py-1.5 rounded-full transition-colors ${
+                tab === item.id
+                  ? "bg-text text-bg font-medium"
+                  : "bg-surface text-muted border border-line hover:text-text"
+              }`}
+            >
+              {item.id === "outsearch" && <Radar size={12} />}
+              {item.label}
+            </button>
+          ))}
         </div>
       </header>
 
@@ -238,191 +295,188 @@ export default function AdminPanel({ onExit }) {
         {!data.connected && (
           <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-200 font-mono">
             Storage not connected yet: In Vercel → Storage → Connect Free
-            Upstash Redis database so visitor & message logs persist across
-            sessions.
+            Upstash Redis database so visitor, message & Outsearch logs persist
+            across sessions.
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="rounded-2xl bg-surface border border-line p-5">
-            <div className="flex items-center justify-between text-muted mb-2">
-              <span className="font-mono text-xs">TOTAL VISITORS</span>
-              <Users size={16} className="text-accent" />
-            </div>
-            <p className="font-display text-3xl text-text">{data.totalViews}</p>
-            <p className="font-mono text-[11px] text-faint mt-1">
-              {data.visitors.length} recent sessions logged
-            </p>
-          </div>
-
-          <div className="rounded-2xl bg-surface border border-line p-5">
-            <div className="flex items-center justify-between text-muted mb-2">
-              <span className="font-mono text-xs">INBOX MESSAGES</span>
-              <Mail size={16} className="text-accent" />
-            </div>
-            <p className="font-display text-3xl text-text">
-              {data.messages.length}
-            </p>
-            <p className="font-mono text-[11px] text-faint mt-1">
-              Captured from contact forms
-            </p>
-          </div>
-
-          <div className="rounded-2xl bg-surface border border-line p-5">
-            <div className="flex items-center justify-between text-muted mb-2">
-              <span className="font-mono text-xs">ACTIVITY EVENTS</span>
-              <Activity size={16} className="text-accent" />
-            </div>
-            <p className="font-display text-3xl text-text">
-              {data.activity.length}
-            </p>
-            <p className="font-mono text-[11px] text-faint mt-1">
-              Clicks, bot chats & visits
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-2 border-b border-line pb-3">
-          {[
-            { id: "overview", label: "Overview" },
-            { id: "messages", label: `Messages (${data.messages.length})` },
-            { id: "visitors", label: `Visitors (${data.visitors.length})` },
-            { id: "activity", label: `Activity (${data.activity.length})` },
-          ].map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={`font-mono text-xs px-4 py-2 rounded-full transition-colors ${
-                tab === t.id
-                  ? "bg-text text-bg"
-                  : "bg-surface text-muted hover:text-text border border-line"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-
-        {(tab === "overview" || tab === "messages") && (
-          <section className="space-y-3">
-            <h2 className="font-display text-lg text-text">Visitor Messages</h2>
-            {data.messages.length === 0 ? (
-              <p className="rounded-2xl bg-surface border border-line p-6 text-sm text-muted">
-                No messages recorded yet. Messages sent via your Contact form
-                will appear here automatically.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {data.messages.map((m) => (
-                  <div
-                    key={m.id}
-                    className="rounded-2xl bg-surface border border-line p-5 flex items-start justify-between gap-4"
-                  >
-                    <div className="space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium text-text text-sm">
-                          {m.name}
-                        </span>
-                        <span className="font-mono text-xs text-accent">
-                          {m.email}
-                        </span>
-                        <span className="font-mono text-[11px] text-faint">
-                          · {m.location} · {formatTime(m.time)}
-                        </span>
-                      </div>
-                      <p className="text-sm text-muted whitespace-pre-wrap leading-relaxed">
-                        {m.message}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteMessage(m.id)}
-                      title="Delete message"
-                      className="p-2 rounded-lg text-faint hover:text-red-400 hover:bg-bg transition-colors shrink-0"
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
-                ))}
+        {/* Render Outsearch Tab */}
+        {tab === "outsearch" ? (
+          <OutsearchTab token={token} />
+        ) : (
+          <>
+            {/* Stats Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="rounded-2xl bg-surface border border-line p-5">
+                <div className="flex items-center justify-between text-muted mb-2">
+                  <span className="font-mono text-xs">TOTAL VISITORS</span>
+                  <Users size={16} className="text-accent" />
+                </div>
+                <p className="font-display text-3xl text-text">
+                  {data.totalViews}
+                </p>
+                <p className="font-mono text-[11px] text-faint mt-1">
+                  {data.visitors.length} recent sessions logged
+                </p>
               </div>
-            )}
-          </section>
-        )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {(tab === "overview" || tab === "visitors") && (
-            <section className="space-y-3">
-              <h2 className="font-display text-lg text-text">
-                Recent Visitors
-              </h2>
-              <div className="rounded-2xl bg-surface border border-line divide-y divide-line overflow-hidden">
-                {data.visitors.length === 0 ? (
-                  <p className="p-6 text-sm text-muted">No visitor logs yet.</p>
-                ) : (
-                  data.visitors.slice(0, 25).map((v) => (
-                    <div
-                      key={v.id}
-                      className="p-4 flex items-center justify-between gap-3 text-xs"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        {v.device === "Mobile" ? (
-                          <Smartphone
-                            size={14}
-                            className="text-accent shrink-0"
-                          />
-                        ) : (
-                          <Monitor size={14} className="text-accent shrink-0" />
-                        )}
-                        <div className="truncate">
-                          <p className="text-text font-medium truncate">
-                            {v.location}
-                          </p>
-                          <p className="font-mono text-[11px] text-faint truncate">
-                            Ref: {v.referrer}
-                          </p>
-                        </div>
-                      </div>
-                      <span className="font-mono text-[11px] text-muted shrink-0">
-                        {formatTime(v.time)}
-                      </span>
-                    </div>
-                  ))
-                )}
+              <div className="rounded-2xl bg-surface border border-line p-5">
+                <div className="flex items-center justify-between text-muted mb-2">
+                  <span className="font-mono text-xs">INBOX MESSAGES</span>
+                  <Mail size={16} className="text-accent" />
+                </div>
+                <p className="font-display text-3xl text-text">
+                  {data.messages.length}
+                </p>
+                <p className="font-mono text-[11px] text-faint mt-1">
+                  Captured from contact forms
+                </p>
               </div>
-            </section>
-          )}
 
-          {(tab === "overview" || tab === "activity") && (
-            <section className="space-y-3">
-              <h2 className="font-display text-lg text-text">
-                Live Portfolio Activity
-              </h2>
-              <div className="rounded-2xl bg-surface border border-line divide-y divide-line overflow-hidden">
-                {data.activity.length === 0 ? (
-                  <p className="p-6 text-sm text-muted">
-                    No activity events yet.
+              <div className="rounded-2xl bg-surface border border-line p-5">
+                <div className="flex items-center justify-between text-muted mb-2">
+                  <span className="font-mono text-xs">ACTIVITY EVENTS</span>
+                  <Activity size={16} className="text-accent" />
+                </div>
+                <p className="font-display text-3xl text-text">
+                  {data.activity.length}
+                </p>
+                <p className="font-mono text-[11px] text-faint mt-1">
+                  Clicks, bot chats & visits
+                </p>
+              </div>
+            </div>
+
+            {(tab === "overview" || tab === "messages") && (
+              <section className="space-y-3">
+                <h2 className="font-display text-lg text-text">
+                  Visitor Messages
+                </h2>
+                {data.messages.length === 0 ? (
+                  <p className="rounded-2xl bg-surface border border-line p-6 text-sm text-muted">
+                    No messages recorded yet. Messages sent via your Contact
+                    form will appear here automatically.
                   </p>
                 ) : (
-                  data.activity.slice(0, 30).map((a) => (
-                    <div
-                      key={a.id}
-                      className="p-4 flex items-center justify-between gap-3 text-xs"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <Globe size={14} className="text-accent shrink-0" />
-                        <span className="text-text truncate">{a.label}</span>
+                  <div className="space-y-3">
+                    {data.messages.map((m) => (
+                      <div
+                        key={m.id}
+                        className="rounded-2xl bg-surface border border-line p-5 flex items-start justify-between gap-4"
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-medium text-text text-sm">
+                              {m.name}
+                            </span>
+                            <span className="font-mono text-xs text-accent">
+                              {m.email}
+                            </span>
+                            <span className="font-mono text-[11px] text-faint">
+                              · {m.location} · {formatTime(m.time)}
+                            </span>
+                          </div>
+                          <p className="text-sm text-muted whitespace-pre-wrap leading-relaxed">
+                            {m.message}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteMessage(m.id)}
+                          title="Delete message"
+                          className="p-2 rounded-lg text-faint hover:text-red-400 hover:bg-bg transition-colors shrink-0"
+                        >
+                          <Trash2 size={15} />
+                        </button>
                       </div>
-                      <span className="font-mono text-[11px] text-faint shrink-0">
-                        {formatTime(a.time)}
-                      </span>
-                    </div>
-                  ))
+                    ))}
+                  </div>
                 )}
-              </div>
-            </section>
-          )}
-        </div>
+              </section>
+            )}
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {(tab === "overview" || tab === "visitors") && (
+                <section className="space-y-3">
+                  <h2 className="font-display text-lg text-text">
+                    Recent Visitors
+                  </h2>
+                  <div className="rounded-2xl bg-surface border border-line divide-y divide-line overflow-hidden">
+                    {data.visitors.length === 0 ? (
+                      <p className="p-6 text-sm text-muted">
+                        No visitor logs yet.
+                      </p>
+                    ) : (
+                      data.visitors.slice(0, 25).map((v) => (
+                        <div
+                          key={v.id}
+                          className="p-4 flex items-center justify-between gap-3 text-xs"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            {v.device === "Mobile" ? (
+                              <Smartphone
+                                size={14}
+                                className="text-accent shrink-0"
+                              />
+                            ) : (
+                              <Monitor
+                                size={14}
+                                className="text-accent shrink-0"
+                              />
+                            )}
+                            <div className="truncate">
+                              <p className="text-text font-medium truncate">
+                                {v.location}
+                              </p>
+                              <p className="font-mono text-[11px] text-faint truncate">
+                                Ref: {v.referrer}
+                              </p>
+                            </div>
+                          </div>
+                          <span className="font-mono text-[11px] text-muted shrink-0">
+                            {formatTime(v.time)}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </section>
+              )}
+
+              {(tab === "overview" || tab === "activity") && (
+                <section className="space-y-3">
+                  <h2 className="font-display text-lg text-text">
+                    Live Portfolio Activity
+                  </h2>
+                  <div className="rounded-2xl bg-surface border border-line divide-y divide-line overflow-hidden">
+                    {data.activity.length === 0 ? (
+                      <p className="p-6 text-sm text-muted">
+                        No activity events yet.
+                      </p>
+                    ) : (
+                      data.activity.slice(0, 30).map((a) => (
+                        <div
+                          key={a.id}
+                          className="p-4 flex items-center justify-between gap-3 text-xs"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <Globe size={14} className="text-accent shrink-0" />
+                            <span className="text-text truncate">
+                              {a.label}
+                            </span>
+                          </div>
+                          <span className="font-mono text-[11px] text-faint shrink-0">
+                            {formatTime(a.time)}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </section>
+              )}
+            </div>
+          </>
+        )}
       </main>
     </div>
   );
