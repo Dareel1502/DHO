@@ -20,11 +20,11 @@ import {
   AlertTriangle,
   Clock,
   CheckCircle2,
-  Hammer,
   Reply,
   Send,
 } from "lucide-react";
 import OutsearchTab from "./OutsearchTab";
+import HiveTab from "./HiveTab";
 
 const TOKEN_KEY = "daryl_admin_token";
 
@@ -379,7 +379,7 @@ export default function AdminPanel({ onExit }) {
           id: "hive",
           label: "The Hive",
           icon: Briefcase,
-          tag: "SOON",
+          accent: true,
         },
       ],
     },
@@ -589,64 +589,8 @@ export default function AdminPanel({ onExit }) {
           {/* TAB 1: OUTSEARCH */}
           {tab === "outsearch" && <OutsearchTab token={token} />}
 
-          {/* TAB 2: THE HIVE (Job Search — Under Construction) */}
-          {tab === "hive" && (
-            <section className="rounded-2xl border border-line bg-surface p-8 sm:p-12 text-center space-y-6">
-              <div className="mx-auto w-14 h-14 rounded-2xl border border-accent/40 bg-bg flex items-center justify-center text-accent">
-                <Hammer size={24} />
-              </div>
-
-              <div className="space-y-2 max-w-lg mx-auto">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-3 py-1 font-mono text-[11px] uppercase tracking-widest text-accent">
-                  <Sparkles size={12} />
-                  Module In Development · v0.1
-                </span>
-                <h2 className="font-display text-3xl text-text pt-1">
-                  The Hive — Job Search Engine
-                </h2>
-                <p className="font-mono text-xs leading-relaxed text-muted">
-                  This workspace is currently being built. Soon, The Hive will
-                  aggregate high-fit remote GoHighLevel, React/Next.js, and
-                  automation contracts, score job fit with Gemini AI, and draft
-                  tailored cover letters in one click.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-2xl mx-auto pt-4 text-left">
-                <div className="rounded-xl border border-line bg-bg p-4 space-y-1">
-                  <p className="font-mono text-[11px] text-accent">01 · FEED</p>
-                  <p className="font-display text-sm text-text">
-                    Automated Job Scraping
-                  </p>
-                  <p className="font-mono text-[11px] text-faint">
-                    Pulls remote GHL, web dev & automation roles daily.
-                  </p>
-                </div>
-                <div className="rounded-xl border border-line bg-bg p-4 space-y-1">
-                  <p className="font-mono text-[11px] text-accent">
-                    02 · PITCH
-                  </p>
-                  <p className="font-display text-sm text-text">
-                    AI Proposal Builder
-                  </p>
-                  <p className="font-mono text-[11px] text-faint">
-                    Matches your live portfolio case studies to each brief.
-                  </p>
-                </div>
-                <div className="rounded-xl border border-line bg-bg p-4 space-y-1">
-                  <p className="font-mono text-[11px] text-accent">
-                    03 · TRACK
-                  </p>
-                  <p className="font-display text-sm text-text">
-                    Application Pipeline
-                  </p>
-                  <p className="font-mono text-[11px] text-faint">
-                    Tracks applied, interview, and follow-up milestones.
-                  </p>
-                </div>
-              </div>
-            </section>
-          )}
+          {/* TAB 2: THE HIVE */}
+          {tab === "hive" && <HiveTab token={token} />}
 
           {/* TAB 3: OVERVIEW (Unified Analytics, Graphs & Status Report) */}
           {tab === "overview" && (
@@ -678,7 +622,7 @@ export default function AdminPanel({ onExit }) {
                     ▸ Live Status Summary:
                   </p>
                   <p>
-                    • <span className="text-text">Outsearch Pipeline:</span>{" "}
+                    - <span className="text-text">Outsearch Pipeline:</span>{" "}
                     {analytics.totalLeads === 0 ? (
                       <>
                         No leads queued yet — launch an Apify search in{" "}
@@ -715,7 +659,7 @@ export default function AdminPanel({ onExit }) {
                     )}
                   </p>
                   <p>
-                    • <span className="text-text">Portfolio Traffic:</span>{" "}
+                    - <span className="text-text">Portfolio Traffic:</span>{" "}
                     <span className="text-accent">{data.totalViews}</span> total
                     page views recorded,{" "}
                     <span className="text-text">{data.messages.length}</span>{" "}
