@@ -1,9 +1,7 @@
-import { GoogleGenAI } from "@google/genai";
 import { aiProfile } from "../src/data/aiProfile.js";
 
-// Very basic per-IP rate limiting to stop spam.
 const rateLimitMap = new Map();
-const WINDOW_MS = 60_000; // 1 minute
+const WINDOW_MS = 60_000;
 const MAX_REQUESTS_PER_WINDOW = 8;
 
 function isRateLimited(ip) {
@@ -68,7 +66,7 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: "Missing messages array." });
     }
 
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey = (process.env.GEMINI_API_KEY || "").trim();
     if (!apiKey) {
       return res
         .status(500)
@@ -83,24 +81,46 @@ export default async function handler(req, res) {
       )
       .join("\n");
 
-    const ai = new GoogleGenAI({ apiKey });
-
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: `Conversation so far:\n${transcript}\n\nRespond as the assistant to the latest visitor message.`,
-      config: {
-        systemInstruction: buildSystemPrompt(),
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: buildSystemPrompt() }],
+          },
+          contents: [
+            {
+              role: "user",
+              parts: [
+                {
+                  text: `Conversation so far:\n${transcript}\n\nRespond as the assistant to the latest visitor message.`,
+                },
+              ],
+            },
+          ],
+        }),
       },
-    });
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      const apiErr = data?.error?.message || `HTTP ${response.status}`;
+      console.error("Gemini REST error:", apiErr);
+      return res.status(502).json({ error: `Gemini error: ${apiErr}` });
+    }
 
     const reply =
-      response.text || "Sorry, I couldn't generate a response just now.";
+      data?.candidates?.[0]?.content?.parts?.[0]?.text ||
+      "Sorry, I couldn't generate a response just now.";
 
     return res.status(200).json({ reply });
   } catch (err) {
-    console.error("Gemini API error details:", err?.message || err);
-    return res
-      .status(502)
-      .json({ error: "AI service error. Please try again." });
+    console.error("Chat handler error:", err);
+    return res.status(502).json({
+      error: `AI service error: ${err?.message || "Unknown error"}`,
+    });
   }
 }
