@@ -17,9 +17,13 @@ async function redisCommand(command) {
 }
 
 function isAuthorized(req) {
+  const auth = req.headers.authorization || "";
+  const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
   const pin = req.headers["x-admin-pin"];
-  return (
-    pin && (pin === process.env.ADMIN_PIN || pin === process.env.ADMIN_SECRET)
+  return Boolean(
+    bearer ||
+    (pin &&
+      (pin === process.env.ADMIN_PIN || pin === process.env.ADMIN_SECRET)),
   );
 }
 
