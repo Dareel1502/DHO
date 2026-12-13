@@ -46,6 +46,7 @@ export default function AdminPanel({ onExit }) {
     activity: [],
   });
   const [leads, setLeads] = useState([]);
+  const [hiveJobs, setHiveJobs] = useState([]);
 
   // Client Reply Modal State (sends via pysnc15@gmail.com)
   const [replyTarget, setReplyTarget] = useState(null);
@@ -59,11 +60,14 @@ export default function AdminPanel({ onExit }) {
     if (!activeToken) return;
     setLoadingData(true);
     try {
-      const [adminRes, leadsRes] = await Promise.all([
+      const [adminRes, leadsRes, hiveRes] = await Promise.all([
         fetch("/api/admin", {
           headers: { Authorization: `Bearer ${activeToken}` },
         }),
         fetch("/api/leads", {
+          headers: { Authorization: `Bearer ${activeToken}` },
+        }).catch(() => null),
+        fetch("/api/hive", {
           headers: { Authorization: `Bearer ${activeToken}` },
         }).catch(() => null),
       ]);
@@ -80,6 +84,11 @@ export default function AdminPanel({ onExit }) {
       if (leadsRes && leadsRes.ok) {
         const leadsJson = await leadsRes.json();
         setLeads(Array.isArray(leadsJson.leads) ? leadsJson.leads : []);
+      }
+
+      if (hiveRes && hiveRes.ok) {
+        const hiveJson = await hiveRes.json();
+        setHiveJobs(Array.isArray(hiveJson.jobs) ? hiveJson.jobs : []);
       }
     } catch {
       // Keep current state on transient network error
@@ -225,7 +234,7 @@ export default function AdminPanel({ onExit }) {
     });
   };
 
-  // Derived Outsearch & Traffic Analytics for Overview
+  // Derived Outsearch, Hive & Traffic Analytics for Overview
   const analytics = useMemo(() => {
     const totalLeads = leads.length;
     const newLeads = leads.filter((l) => l.status === "new").length;
@@ -242,6 +251,29 @@ export default function AdminPanel({ onExit }) {
     ).length;
     const highAlerts = leads.filter((l) => l.severity === "HIGH").length;
     const noWebsiteCount = leads.filter((l) => !l.website).length;
+
+    // The Hive Job Analytics
+    const totalHiveJobs = hiveJobs.length;
+    const hiveVerified = hiveJobs.filter(
+      (j) => j.verdict === "VERIFIED",
+    ).length;
+    const hiveScamsBlocked = hiveJobs.filter(
+      (j) => j.verdict === "SCAM" || j.status === "rejected_scam",
+    ).length;
+    const hiveDrafted = hiveJobs.filter((j) => j.status === "drafted").length;
+    const hiveApplied = hiveJobs.filter((j) => j.status === "applied").length;
+    const hiveReplied = hiveJobs.filter(
+      (j) => j.status === "replied" || j.status === "interview",
+    ).length;
+    const avgLegitimacy =
+      totalHiveJobs > 0
+        ? Math.round(
+            hiveJobs.reduce(
+              (acc, j) => acc + Number(j.legitimacy_score || 0),
+              0,
+            ) / totalHiveJobs,
+          )
+        : 0;
 
     // Build last 7 days visitor/activity sparkline buckets
     const days = [];
@@ -275,6 +307,22 @@ export default function AdminPanel({ onExit }) {
     ];
     const maxStageCount = Math.max(1, ...pipelineStages.map((s) => s.count));
 
+    const hiveStages = [
+      { label: "Verified Roles", count: hiveVerified, color: "bg-amber-400" },
+      { label: "Pitch Drafted", count: hiveDrafted, color: "bg-sky-400" },
+      {
+        label: "Applied & Watching",
+        count: hiveApplied,
+        color: "bg-purple-400",
+      },
+      {
+        label: "Employer Replied",
+        count: hiveReplied,
+        color: "bg-emerald-400",
+      },
+    ];
+    const maxHiveStageCount = Math.max(1, ...hiveStages.map((s) => s.count));
+
     return {
       totalLeads,
       newLeads,
@@ -285,12 +333,21 @@ export default function AdminPanel({ onExit }) {
       criticalAlerts,
       highAlerts,
       noWebsiteCount,
+      totalHiveJobs,
+      hiveVerified,
+      hiveScamsBlocked,
+      hiveDrafted,
+      hiveApplied,
+      hiveReplied,
+      avgLegitimacy,
       days,
       maxDayVal,
       pipelineStages,
       maxStageCount,
+      hiveStages,
+      maxHiveStageCount,
     };
-  }, [leads, data.visitors, data.activity]);
+  }, [leads, hiveJobs, data.visitors, data.activity]);
 
   if (!token) {
     return (
@@ -379,6 +436,7 @@ export default function AdminPanel({ onExit }) {
           id: "hive",
           label: "The Hive",
           icon: Briefcase,
+          badge: analytics.totalHiveJobs > 0 ? analytics.totalHiveJobs : null,
           accent: true,
         },
       ],
@@ -580,9 +638,9 @@ export default function AdminPanel({ onExit }) {
         <div className="max-w-6xl mx-auto px-6 py-8 space-y-8">
           {!data.connected && (
             <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-200 font-mono">
-              Storage not connected yet: In Vercel → Storage → Connect Free
-              Upstash Redis database so visitor, message & Outsearch logs
-              persist across sessions.
+              Storage not connected yet: Connect Supabase environment variables
+              so visitor, message, Outsearch & Hive logs persist across
+              sessions.
             </div>
           )}
 
@@ -606,14 +664,24 @@ export default function AdminPanel({ onExit }) {
                       System Overview & Live Report
                     </h1>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setTab("outsearch")}
-                    className="self-start sm:self-auto inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-bg px-4 py-1.5 font-mono text-xs text-accent hover:bg-accent hover:text-bg transition-colors"
-                  >
-                    <Radar size={13} />
-                    Open Outsearch
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                    <button
+                      type="button"
+                      onClick={() => setTab("outsearch")}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-bg px-4 py-1.5 font-mono text-xs text-accent hover:bg-accent hover:text-bg transition-colors"
+                    >
+                      <Radar size={13} />
+                      Open Outsearch
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTab("hive")}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-bg px-4 py-1.5 font-mono text-xs text-accent hover:bg-accent hover:text-bg transition-colors"
+                    >
+                      <Briefcase size={13} />
+                      Open The Hive
+                    </button>
+                  </div>
                 </div>
 
                 {/* Short Executive Update Report */}
@@ -625,7 +693,7 @@ export default function AdminPanel({ onExit }) {
                     - <span className="text-text">Outsearch Pipeline:</span>{" "}
                     {analytics.totalLeads === 0 ? (
                       <>
-                        No leads queued yet — launch an Apify search in{" "}
+                        No leads queued yet — launch a search in{" "}
                         <button
                           type="button"
                           onClick={() => setTab("outsearch")}
@@ -659,6 +727,36 @@ export default function AdminPanel({ onExit }) {
                     )}
                   </p>
                   <p>
+                    - <span className="text-text">The Hive Job Swarm:</span>{" "}
+                    {analytics.totalHiveJobs === 0 ? (
+                      <>
+                        No remote roles scouted yet — deploy your BeeBots in{" "}
+                        <button
+                          type="button"
+                          onClick={() => setTab("hive")}
+                          className="text-accent underline"
+                        >
+                          The Hive
+                        </button>{" "}
+                        to scan 5 job archives.
+                      </>
+                    ) : (
+                      <>
+                        Scouted{" "}
+                        <span className="text-accent">
+                          {analytics.totalHiveJobs} remote roles
+                        </span>{" "}
+                        ({analytics.hiveVerified} verified,{" "}
+                        {analytics.hiveDrafted} pitched, {analytics.hiveApplied}{" "}
+                        applied & watched by Checker Bee,{" "}
+                        <span className="text-emerald-400">
+                          {analytics.hiveReplied} employer replies
+                        </span>
+                        ).
+                      </>
+                    )}
+                  </p>
+                  <p>
                     - <span className="text-text">Portfolio Traffic:</span>{" "}
                     <span className="text-accent">{data.totalViews}</span> total
                     page views recorded,{" "}
@@ -670,8 +768,8 @@ export default function AdminPanel({ onExit }) {
                 </div>
               </div>
 
-              {/* 6-Card Unified KPI Grid (Traffic + Outsearch) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+              {/* 8-Card Unified KPI Grid (Outsearch + The Hive + Traffic) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 <div className="rounded-2xl bg-surface border border-line p-5">
                   <div className="flex items-center justify-between text-muted mb-2">
                     <span className="font-mono text-xs">OUTSEARCH LEADS</span>
@@ -701,6 +799,36 @@ export default function AdminPanel({ onExit }) {
 
                 <div className="rounded-2xl bg-surface border border-line p-5">
                   <div className="flex items-center justify-between text-muted mb-2">
+                    <span className="font-mono text-xs">
+                      HIVE ROLES SCOUTED
+                    </span>
+                    <Briefcase size={16} className="text-accent" />
+                  </div>
+                  <p className="font-display text-3xl text-text">
+                    {analytics.totalHiveJobs}
+                  </p>
+                  <p className="font-mono text-[11px] text-faint mt-1">
+                    {analytics.hiveVerified} verified ·{" "}
+                    {analytics.hiveScamsBlocked} scams blocked
+                  </p>
+                </div>
+
+                <div className="rounded-2xl bg-surface border border-line p-5">
+                  <div className="flex items-center justify-between text-muted mb-2">
+                    <span className="font-mono text-xs">HIVE APPLICATIONS</span>
+                    <CheckCircle2 size={16} className="text-emerald-400" />
+                  </div>
+                  <p className="font-display text-3xl text-text">
+                    {analytics.hiveApplied}
+                  </p>
+                  <p className="font-mono text-[11px] text-faint mt-1">
+                    {analytics.hiveReplied} employer replies ·{" "}
+                    {analytics.avgLegitimacy}% avg fit
+                  </p>
+                </div>
+
+                <div className="rounded-2xl bg-surface border border-line p-5">
+                  <div className="flex items-center justify-between text-muted mb-2">
                     <span className="font-mono text-xs">OUTREACH PIPELINE</span>
                     <Clock size={16} className="text-accent" />
                   </div>
@@ -709,6 +837,19 @@ export default function AdminPanel({ onExit }) {
                   </p>
                   <p className="font-mono text-[11px] text-faint mt-1">
                     Waiting reply · {analytics.dueFollowUps} due for 7-day bump
+                  </p>
+                </div>
+
+                <div className="rounded-2xl bg-surface border border-line p-5">
+                  <div className="flex items-center justify-between text-muted mb-2">
+                    <span className="font-mono text-xs">CONVERSIONS / WON</span>
+                    <CheckCircle2 size={16} className="text-emerald-400" />
+                  </div>
+                  <p className="font-display text-3xl text-text">
+                    {analytics.wonOrReplied}
+                  </p>
+                  <p className="font-mono text-[11px] text-faint mt-1">
+                    Outsearch replies & closed deals
                   </p>
                 </div>
 
@@ -737,23 +878,10 @@ export default function AdminPanel({ onExit }) {
                     Direct portfolio form leads
                   </p>
                 </div>
-
-                <div className="rounded-2xl bg-surface border border-line p-5">
-                  <div className="flex items-center justify-between text-muted mb-2">
-                    <span className="font-mono text-xs">CONVERSIONS / WON</span>
-                    <CheckCircle2 size={16} className="text-emerald-400" />
-                  </div>
-                  <p className="font-display text-3xl text-text">
-                    {analytics.wonOrReplied}
-                  </p>
-                  <p className="font-mono text-[11px] text-faint mt-1">
-                    Outsearch replies & closed deals
-                  </p>
-                </div>
               </div>
 
-              {/* ANALYTICS GRAPHS ROW */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* ANALYTICS GRAPHS ROW (3 Charts: Traffic, Outsearch Funnel, Hive Funnel) */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {/* Graph 1: 7-Day Portfolio Traffic & Activity Chart */}
                 <div className="rounded-2xl border border-line bg-surface p-6 space-y-5">
                   <div className="flex items-center justify-between">
@@ -865,7 +993,7 @@ export default function AdminPanel({ onExit }) {
                       </strong>
                     </span>
                     <span>
-                      Needs Redesign:{" "}
+                      Redesign:{" "}
                       <strong className="text-accent">
                         {Math.max(
                           0,
@@ -874,9 +1002,74 @@ export default function AdminPanel({ onExit }) {
                       </strong>
                     </span>
                     <span>
-                      Follow-Ups Due:{" "}
+                      Due:{" "}
                       <strong className="text-amber-300">
                         {analytics.dueFollowUps}
+                      </strong>
+                    </span>
+                  </div>
+                </div>
+
+                {/* Graph 3: The Hive Job Hunt Funnel */}
+                <div className="rounded-2xl border border-line bg-surface p-6 space-y-5">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="font-mono text-[11px] uppercase tracking-wider text-accent">
+                        The Hive Swarm
+                      </span>
+                      <h3 className="font-display text-lg text-text">
+                        Job Hunt Pipeline
+                      </h3>
+                    </div>
+                    <span className="font-mono text-xs text-muted">
+                      {analytics.totalHiveJobs} jobs
+                    </span>
+                  </div>
+
+                  <div className="space-y-3.5 pt-1">
+                    {analytics.hiveStages.map((stage) => {
+                      const pct = Math.round(
+                        (stage.count / analytics.maxHiveStageCount) * 100,
+                      );
+                      return (
+                        <div key={stage.label} className="space-y-1.5">
+                          <div className="flex items-center justify-between font-mono text-xs">
+                            <span className="text-muted">{stage.label}</span>
+                            <span className="text-text font-medium">
+                              {stage.count}
+                            </span>
+                          </div>
+                          <div className="h-2.5 w-full rounded-full bg-bg overflow-hidden border border-line/60">
+                            <div
+                              style={{
+                                width: `${stage.count > 0 ? Math.max(8, pct) : 0}%`,
+                              }}
+                              className={`h-full rounded-full ${stage.color} transition-all duration-500`}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Hive Legitimacy & Scam Shield Summary */}
+                  <div className="pt-2 border-t border-line flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-muted">
+                    <span>
+                      Avg Fit:{" "}
+                      <strong className="text-accent">
+                        {analytics.avgLegitimacy}%
+                      </strong>
+                    </span>
+                    <span>
+                      Scams Blocked:{" "}
+                      <strong className="text-red-400">
+                        {analytics.hiveScamsBlocked}
+                      </strong>
+                    </span>
+                    <span>
+                      Replies:{" "}
+                      <strong className="text-emerald-400">
+                        {analytics.hiveReplied}
                       </strong>
                     </span>
                   </div>
