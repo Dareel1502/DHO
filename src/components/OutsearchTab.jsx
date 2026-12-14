@@ -47,10 +47,23 @@ export default function OutsearchTab({ token, onBusyChange }) {
         fetch("/api/leads", { headers: authHeaders }),
         fetch("/api/leads?trash=1", { headers: authHeaders }),
       ]);
-      const activeData = await activeRes.json();
-      const trashData = await trashRes.json();
-      if (activeData.leads) setLeads(activeData.leads);
-      if (trashData.leads) setTrashedLeads(trashData.leads);
+
+      if (activeRes.ok) {
+        const activeData = await activeRes.json();
+        if (activeData.leads) setLeads(activeData.leads);
+      } else {
+        const errText = await activeRes.text();
+        setBanner(
+          `Leads API error (${activeRes.status}): ${errText.slice(0, 120)}`,
+        );
+      }
+
+      if (trashRes.ok) {
+        const trashData = await trashRes.json();
+        if (trashData.leads) setTrashedLeads(trashData.leads);
+      }
+    } catch (err) {
+      setBanner(`Network error: ${err.message}`);
     } finally {
       setLoadingLeads(false);
     }
@@ -61,6 +74,7 @@ export default function OutsearchTab({ token, onBusyChange }) {
     return () => {
       if (scrapeTimerRef.current) clearTimeout(scrapeTimerRef.current);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
   async function handleApifySearch(e) {
@@ -76,7 +90,13 @@ export default function OutsearchTab({ token, onBusyChange }) {
         headers: authHeaders,
         body: JSON.stringify({ query, location, maxResults }),
       });
-      const data = await res.json();
+      const text = await res.text();
+      let data = {};
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new Error(text.slice(0, 140) || "Search failed");
+      }
       if (!res.ok) throw new Error(data.error || "Search failed");
       setBanner(data.message);
 

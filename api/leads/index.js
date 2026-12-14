@@ -1,6 +1,16 @@
-import { supabase } from "./_supabase.js"; // change to "../_supabase.js" if inside api/leads/index.js
+import { createClient } from "@supabase/supabase-js";
 
 const SIXTY_DAYS_MS = 60 * 24 * 60 * 60 * 1000;
+
+function getSupabase() {
+  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const key =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY;
+  if (!url || !key) return null;
+  return createClient(url, key);
+}
 
 function isAuthorized(req) {
   const auth = req.headers.authorization || "";
@@ -17,15 +27,17 @@ export default async function handler(req, res) {
   if (!isAuthorized(req)) {
     return res.status(401).json({ error: "Unauthorized" });
   }
+
+  const supabase = getSupabase();
   if (!supabase) {
-    return res.status(500).json({ error: "Supabase is not configured." });
+    return res.status(500).json({ error: "Supabase env vars missing" });
   }
 
   try {
     // Auto-purge items deleted more than 60 days ago
     const cutoffIso = new Date(Date.now() - SIXTY_DAYS_MS).toISOString();
     await supabase
-      .from("leads")
+      .from("outreach_leads")
       .delete()
       .not("deleted_at", "is", null)
       .lt("deleted_at", cutoffIso);
@@ -33,7 +45,7 @@ export default async function handler(req, res) {
     if (req.method === "GET") {
       const showTrash = req.query.trash === "1";
       let query = supabase
-        .from("leads")
+        .from("outreach_leads")
         .select("*")
         .order("created_at", { ascending: false });
 
@@ -76,12 +88,12 @@ export default async function handler(req, res) {
           email: row.email,
           website: row.website,
           rating: row.rating,
-          reviewsCount: row.reviews_count ?? 0,
+          reviewsCount: row.reviews_count ?? row.reviewsCount ?? 0,
           severity: row.severity,
           situation: row.situation,
           status: row.status,
-          draftSubject: row.draft_subject,
-          draftBody: row.draft_body,
+          draftSubject: row.draft_subject ?? row.draftSubject,
+          draftBody: row.draft_body ?? row.draftBody,
           followUpDue,
           deletedAt: row.deleted_at,
           daysRemaining,
@@ -96,16 +108,12 @@ export default async function handler(req, res) {
       const { id, status, restore } = req.body || {};
       if (!id) return res.status(400).json({ error: "Missing lead id" });
 
-      const updates = { updated_at: new Date().toISOString() };
-      if (restore) {
-        updates.deleted_at = null;
-      }
-      if (status) {
-        updates.status = status;
-      }
+      const updates = {};
+      if (restore) updates.deleted_at = null;
+      if (status) updates.status = status;
 
       const { error } = await supabase
-        .from("leads")
+        .from("outreach_leads")
         .update(updates)
         .eq("id", id);
       if (error) throw error;
@@ -120,15 +128,15 @@ export default async function handler(req, res) {
       if (!id) return res.status(400).json({ error: "Missing lead id" });
 
       if (permanent) {
-        const { error } = await supabase.from("leads").delete().eq("id", id);
+        const { error } = await supabase
+          .from("outreach_leads")
+          .delete()
+          .eq("id", id);
         if (error) throw error;
       } else {
         const { error } = await supabase
-          .from("leads")
-          .update({
-            deleted_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          })
+          .from("outreach_leads")
+          .update({ deleted_at: new Date().toISOString() })
           .eq("id", id);
         if (error) throw error;
       }

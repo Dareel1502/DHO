@@ -1,4 +1,14 @@
-import { supabase } from "../_supabase.js";
+import { createClient } from "@supabase/supabase-js";
+
+function getSupabase() {
+  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const key =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY;
+  if (!url || !key) return null;
+  return createClient(url, key);
+}
 
 const EMAIL_REGEX = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
 const IGNORED_DOMAINS = [
@@ -60,7 +70,6 @@ async function fetchEmailsFromUrl(targetUrl) {
     if (!res.ok) return [];
 
     const rawHtml = (await res.text()).slice(0, 160000);
-    // Normalize common obfuscations like info [at] domain.com
     const normalizedText = rawHtml
       .replace(/\s*\[at\]\s*|\s*\(at\)\s*/gi, "@")
       .replace(/\s*\[dot\]\s*|\s*\(dot\)\s*/gi, ".");
@@ -71,7 +80,6 @@ async function fetchEmailsFromUrl(targetUrl) {
   }
 }
 
-// Parallel multi-page email extractor (exact URL + root domain + /contact + /contact-us)
 async function scrapeWebsiteEmail(websiteUrl) {
   if (!websiteUrl) return "";
   try {
@@ -151,6 +159,7 @@ export default async function handler(req, res) {
     return res.status(401).json({ error: "Invalid webhook secret" });
   }
 
+  const supabase = getSupabase();
   if (!supabase) {
     return res.status(500).json({ error: "Supabase is not configured." });
   }
@@ -180,7 +189,7 @@ export default async function handler(req, res) {
     }
 
     const { data: existing } = await supabase
-      .from("leads")
+      .from("outreach_leads")
       .select("name, phone");
     const existingKeys = new Set(
       (existing || []).map(
@@ -207,7 +216,6 @@ export default async function handler(req, res) {
         "Local Business"
       ).trim();
 
-      // 1) Extract email from all possible Apify scrapeContacts fields
       const apifyEmails = [
         ...(Array.isArray(item.emails) ? item.emails : []),
         ...(Array.isArray(item.contactDetails?.emails)
@@ -218,7 +226,6 @@ export default async function handler(req, res) {
       ];
       let email = pickBestEmail(apifyEmails);
 
-      // 2) Parallel fallback: crawl exact page, homepage, /contact & /contact-us
       if (!email && website) {
         email = await scrapeWebsiteEmail(website);
       }
@@ -246,7 +253,9 @@ export default async function handler(req, res) {
     }
 
     if (rowsToInsert.length > 0) {
-      const { error } = await supabase.from("leads").insert(rowsToInsert);
+      const { error } = await supabase
+        .from("outreach_leads")
+        .insert(rowsToInsert);
       if (error) throw error;
     }
 
