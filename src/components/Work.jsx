@@ -15,6 +15,7 @@ export default function Work() {
   const ref = useReveal();
   const [active, setActive] = useState("All");
   const [selected, setSelected] = useState(null);
+  const [anchorRect, setAnchorRect] = useState(null);
 
   const filtered = useMemo(
     () =>
@@ -23,6 +24,22 @@ export default function Work() {
         : projects.filter((p) => p.category === active),
     [active],
   );
+
+  const handleOpenProject = (project, e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    setAnchorRect({
+      top: rect.top,
+      left: rect.left,
+      width: rect.width,
+      height: rect.height,
+    });
+    setSelected(project);
+  };
+
+  const handleCloseProject = () => {
+    setSelected(null);
+    setAnchorRect(null);
+  };
 
   return (
     <section
@@ -74,13 +91,13 @@ export default function Work() {
         {filtered.map((project, idx) => (
           <div
             key={project.domain}
-            onClick={() => setSelected(project)}
+            onClick={(e) => handleOpenProject(project, e)}
             role="button"
             tabIndex={0}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
-                setSelected(project);
+                handleOpenProject(project, e);
               }
             }}
             className="group text-left rounded-2xl bg-surface/60 border border-line overflow-hidden hover:border-accent/60 hover:-translate-y-0.5 transition-all duration-300 flex flex-col cursor-pointer"
@@ -161,7 +178,11 @@ export default function Work() {
         ))}
       </div>
 
-      <ProjectModal project={selected} onClose={() => setSelected(null)} />
+      <ProjectModal
+        project={selected}
+        anchorRect={anchorRect}
+        onClose={handleCloseProject}
+      />
     </section>
   );
 }
