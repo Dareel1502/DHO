@@ -17,67 +17,78 @@ export default async function handler(req, res) {
     return res.status(401).json({ error: "Unauthorized" });
   }
 
-  const { query, location, maxResults = 15 } = req.body || {};
-  if (!query || !location) {
-    return res.status(400).json({ error: "Niche and location are required." });
-  }
-
-  const limit = Math.max(1, Math.min(100, Number(maxResults) || 15));
-  const apifyToken = process.env.APIFY_API_TOKEN;
+  const apifyToken = (process.env.APIFY_API_TOKEN || "").trim();
   if (!apifyToken) {
-    return res
-      .status(500)
-      .json({ error: "Missing APIFY_API_TOKEN on server." });
+    return res.status(500).json({
+      error: "APIFY_API_TOKEN is missing in Vercel environment variables.",
+    });
   }
 
   try {
-    const host = req.headers.host;
-    const protocol = host?.includes("localhost") ? "http" : "https";
-    const ingestUrl = `${protocol}://${host}/api/leads/ingest?secret=${encodeURIComponent(
-      process.env.ADMIN_SECRET || process.env.ADMIN_PIN,
-    )}&limit=${limit}`;
+    const { query, location, maxResults = 15 } = req.body || {};
+    if (!query?.trim() || !location?.trim()) {
+      return res
+        .status(400)
+        .json({ error: "Both niche query and location are required." });
+    }
 
-    // Route through Make.com webhook if configured, otherwise directly to Vercel ingest
-    const targetWebhook = process.env.MAKE_WEBHOOK_URL || ingestUrl;
+    // Strict hard cap between 5 and 50 to prevent Apify over-fetching
+    const cappedLimit = Math.min(Math.max(5, Number(maxResults) || 15), 50);
 
-    const webhooks = Buffer.from(
-      JSON.stringify([
-        {
-          eventTypes: ["ACTOR.RUN.SUCCEEDED"],
-          requestUrl: targetWebhook,
-        },
-      ]),
+    const host = req.headers["x-forwarded-host"] || req.headers.host;
+    const proto = req.headers["x-forwarded-proto"] || "https";
+    const webhookSecret = (process.env.APIFY_WEBHOOK_SECRET || "").trim();
+    const webhookUrl = `${proto}://${host}/api/leads/ingest?limit=${cappedLimit}${
+      webhookSecret ? `&secret=${encodeURIComponent(webhookSecret)}` : ""
+    }`;
+
+    const webhooksPayload = [
+      {
+        eventTypes: ["ACTOR.RUN.SUCCEEDED"],
+        requestUrl: webhookUrl,
+      },
+    ];
+
+    const encodedWebhooks = Buffer.from(
+      JSON.stringify(webhooksPayload),
+      "utf-8",
     ).toString("base64");
 
-    const apifyRes = await fetch(
+    const actorRes = await fetch(
       `https://api.apify.com/v2/acts/compass~crawler-google-places/runs?token=${encodeURIComponent(
         apifyToken,
-      )}&maxItems=${limit}&webhooks=${webhooks}`,
+      )}&webhooks=${encodeURIComponent(encodedWebhooks)}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          searchStringsArray: [query],
-          locationQuery: location,
-          maxCrawledPlacesPerSearch: limit,
+          searchStringsArray: [query.trim()],
+          locationQuery: location.trim(),
+          maxCrawledPlacesPerSearch: cappedLimit,
+          maxCrawledPlaces: cappedLimit,
           language: "en",
-          scrapeEmails: true,
+          // Crawl business websites so emails & social contacts are extracted
+          scrapeContacts: true,
+          maxPagesPerSite: 2,
+          scrapeReviewsPersonalData: false,
+          maxReviews: 0,
+          maxImages: 0,
         }),
       },
     );
 
-    const runData = await apifyRes.json();
-    if (!apifyRes.ok) {
-      return res.status(502).json({
-        error: runData?.error?.message || "Failed to start Apify scraper.",
-      });
+    const runJson = await actorRes.json();
+    if (!actorRes.ok) {
+      throw new Error(
+        runJson?.error?.message || "Failed to trigger Apify Google Maps run.",
+      );
     }
 
     return res.status(200).json({
       ok: true,
-      runId: runData?.data?.id,
-      limit,
-      message: `Apify scraping strictly up to ${limit} "${query}" leads in ${location}.`,
+      runId: runJson?.data?.id,
+      cappedLimit,
+      message: `Apify started scraping up to ${cappedLimit} "${query.trim()}" businesses in ${location.trim()} (including website contact emails). Results will appear automatically in ~35 seconds.`,
     });
   } catch (err) {
     return res.status(500).json({ error: err.message });

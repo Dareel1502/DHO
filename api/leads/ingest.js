@@ -1,73 +1,111 @@
 import { supabase } from "../_supabase.js";
 
-// Track completed Apify runIds in memory so duplicate webhook retries never insert extra leads
-const completedRuns = new Set();
+const EMAIL_REGEX = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
+const IGNORED_DOMAINS = [
+  "example.com",
+  "sentry.io",
+  "wixpress.com",
+  "squarespace.com",
+  "wordpress.com",
+  "godaddy.com",
+  "googleapis.com",
+  "gstatic.com",
+  "schema.org",
+  "facebook.com",
+  "instagram.com",
+];
 
-async function analyzeAndDraftLead(place) {
-  const apiKey = (process.env.GEMINI_API_KEY || "").trim();
-  const hasWebsite = Boolean(place.website && place.website.trim());
-  const reviews = Number(place.reviewsCount || place.totalScore || 0);
-
-  let severity =
-    !hasWebsite && reviews >= 15 ? "CRITICAL" : !hasWebsite ? "HIGH" : "MEDIUM";
-  let situation = !hasWebsite
-    ? `Active business (${reviews} reviews) with NO website - losing high-intent local search traffic.`
-    : `Has website (${place.website}) - opportunity for modern conversion-focused redesign & multi-city local SEO.`;
-
-  let draftSubject = !hasWebsite
-    ? `Quick question about ${place.title}'s online presence`
-    : `Idea to turn more ${place.city || "local"} searches into booked jobs for ${place.title}`;
-
-  let draftBody = `Hi ${place.title} team,\n\nI came across your profile on Google (${reviews} reviews - great reputation!). I noticed ${
-    !hasWebsite
-      ? "you don't currently have a website linked, which means local customers searching on Google are likely clicking competitors first."
-      : "your current website has room to convert more mobile visitors into direct quote requests."
-  }\n\nI build fast, lead-capturing websites and automated follow-up systems specifically for local service businesses. Would you be open to a quick 5-minute look at a mockup I put together for ${place.title}?\n\nBest,\nDaryl Hans Ocao\nhttps://portfolio-darylhs.vercel.app`;
-
-  if (!apiKey) return { severity, situation, draftSubject, draftBody };
-
-  try {
-    const prompt = `You are a B2B web engineering & local SEO strategist writing for Daryl Hans Ocao (portfolio: https://portfolio-darylhs.vercel.app).
-Analyze this Google Maps business lead and return ONLY valid JSON (no markdown fences):
-{
-  "severity": "CRITICAL" | "HIGH" | "MEDIUM",
-  "situation": "1 concise sentence explaining the exact website/SEO gap and urgency",
-  "draftSubject": "short, natural non-spammy subject line",
-  "draftBody": "concise 3-paragraph personalized cold email (under 130 words) referencing their reviews/category/website status and offering a quick custom site preview"
+function pickBestEmail(candidates = []) {
+  for (const raw of candidates) {
+    if (!raw || typeof raw !== "string") continue;
+    const clean = raw
+      .trim()
+      .toLowerCase()
+      .replace(/^mailto:/, "")
+      .split("?")[0];
+    if (!clean.includes("@")) continue;
+    const domain = clean.split("@")[1] || "";
+    if (
+      clean.endsWith(".png") ||
+      clean.endsWith(".jpg") ||
+      clean.endsWith(".webp") ||
+      clean.endsWith(".svg") ||
+      IGNORED_DOMAINS.some((bad) => domain.includes(bad))
+    ) {
+      continue;
+    }
+    return clean;
+  }
+  return "";
 }
 
-Lead Data:
-- Business Name: ${place.title}
-- Category: ${place.categoryName || place.category || "Local Business"}
-- City/Address: ${place.address || place.city || "Local area"}
-- Rating: ${place.totalScore || "N/A"} (${reviews} reviews)
-- Website: ${hasWebsite ? place.website : "NONE"}`;
+// Fast 3-second fallback email extractor if Apify didn't capture one
+async function scrapeWebsiteEmail(websiteUrl) {
+  if (!websiteUrl) return "";
+  try {
+    const normalized = websiteUrl.startsWith("http")
+      ? websiteUrl
+      : `https://${websiteUrl}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3200);
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
-        apiKey,
-      )}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-        }),
-      },
-    );
-    const data = await res.json();
-    const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-    const cleaned = raw.replace(/```json|```/g, "").trim();
-    const parsed = JSON.parse(cleaned);
-    return {
-      severity: parsed.severity || severity,
-      situation: parsed.situation || situation,
-      draftSubject: parsed.draftSubject || draftSubject,
-      draftBody: parsed.draftBody || draftBody,
-    };
+    const res = await fetch(normalized, {
+      signal: controller.signal,
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; LeadAuditBot/1.0)" },
+    });
+    clearTimeout(timer);
+
+    if (!res.ok) return "";
+    const html = (await res.text()).slice(0, 120000);
+    const matches = html.match(EMAIL_REGEX) || [];
+    return pickBestEmail(matches);
   } catch {
-    return { severity, situation, draftSubject, draftBody };
+    return "";
   }
+}
+
+function classifyLead(item) {
+  const hasWebsite = Boolean(item.website && item.website.trim());
+  const reviews = Number(item.reviewsCount || 0);
+  const rating = Number(item.totalScore || item.rating || 0);
+
+  if (!hasWebsite && reviews >= 10) {
+    return {
+      severity: "CRITICAL",
+      situation: `No website found despite ${reviews} Google reviews (${rating || "N/A"}★) — losing high-intent local search traffic.`,
+    };
+  }
+  if (!hasWebsite) {
+    return {
+      severity: "HIGH",
+      situation: "No business website listed on Google Maps profile.",
+    };
+  }
+  if (
+    item.website.includes("facebook.com") ||
+    item.website.includes("instagram.com") ||
+    item.website.startsWith("http://")
+  ) {
+    return {
+      severity: "HIGH",
+      situation:
+        "Using social profile or non-HTTPS link instead of a dedicated high-converting website.",
+    };
+  }
+  return {
+    severity: "MEDIUM",
+    situation:
+      "Active website present — strong candidate for conversion funnel, speed, or AI booking upgrade.",
+  };
+}
+
+function buildDraftEmail(name, category, situation) {
+  const cleanName = name || "there";
+  const niche = category || "local service";
+  return {
+    subject: `Quick idea for ${cleanName}'s online leads`,
+    body: `Hi ${cleanName} team,\n\nI came across your ${niche} profile on Google and noticed: ${situation}\n\nI build fast, high-converting websites and automated SMS/booking systems for ${niche} businesses so more local searches turn into booked jobs.\n\nWould you be open to a quick 2-minute mockup idea for ${cleanName}?\n\nBest,\nDaryl Hans Ocao\nhttps://portfolio-darylhs.vercel.app`,
+  };
 }
 
 export default async function handler(req, res) {
@@ -75,101 +113,111 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const secret = req.query.secret || req.headers["x-admin-pin"];
-  if (secret !== process.env.ADMIN_SECRET && secret !== process.env.ADMIN_PIN) {
-    return res.status(401).json({ error: "Invalid ingest secret" });
+  const expectedSecret = (process.env.APIFY_WEBHOOK_SECRET || "").trim();
+  if (expectedSecret && req.query.secret !== expectedSecret) {
+    return res.status(401).json({ error: "Invalid webhook secret" });
   }
+
   if (!supabase) {
     return res.status(500).json({ error: "Supabase is not configured." });
   }
 
-  const limit = Math.max(
-    1,
-    Math.min(100, Number(req.query.limit || req.body?.limit || 15)),
-  );
-  const runId = req.body?.resource?.id || req.body?.runId || null;
-
-  if (runId && completedRuns.has(runId)) {
-    return res.status(200).json({
-      ok: true,
-      added: 0,
-      message: "Run already ingested up to limit.",
-    });
-  }
-
   try {
-    let items = Array.isArray(req.body)
-      ? req.body
-      : req.body?.items || req.body?.leads || [];
+    const body = req.body || {};
+    const apifyToken = (process.env.APIFY_API_TOKEN || "").trim();
+    const datasetId =
+      body?.resource?.defaultDatasetId || body?.defaultDatasetId;
+    const hardLimit = Math.min(Math.max(1, Number(req.query.limit) || 15), 50);
 
-    if (items.length === 0 && req.body?.resource?.defaultDatasetId) {
-      const dsId = req.body.resource.defaultDatasetId;
+    let rawItems = [];
+    if (datasetId && apifyToken) {
       const dsRes = await fetch(
-        `https://api.apify.com/v2/datasets/${dsId}/items?limit=${limit}&token=${encodeURIComponent(
-          process.env.APIFY_API_TOKEN || "",
-        )}`,
+        `https://api.apify.com/v2/datasets/${encodeURIComponent(
+          datasetId,
+        )}/items?token=${encodeURIComponent(apifyToken)}&limit=${hardLimit}`,
       );
-      items = await dsRes.json();
+      const dsJson = await dsRes.json();
+      rawItems = Array.isArray(dsJson) ? dsJson.slice(0, hardLimit) : [];
+    } else if (Array.isArray(body.items)) {
+      rawItems = body.items.slice(0, hardLimit);
     }
 
-    // Enforce strict cap on incoming items before qualification & insert
-    const cappedItems = (Array.isArray(items) ? items : []).slice(0, limit);
-    const qualified = cappedItems.filter(
-      (p) => p?.title && Number(p.reviewsCount || 0) >= 3,
-    );
+    if (rawItems.length === 0) {
+      return res.status(200).json({ ok: true, inserted: 0 });
+    }
 
-    const { data: existingRows } = await supabase
-      .from("outreach_leads")
-      .select("name");
-    const existingNames = new Set(
-      (existingRows || []).map((r) => r.name.toLowerCase()),
+    const { data: existing } = await supabase
+      .from("leads")
+      .select("name, phone");
+    const existingKeys = new Set(
+      (existing || []).map(
+        (r) =>
+          `${(r.name || "").toLowerCase()}::${(r.phone || "").toLowerCase()}`,
+      ),
     );
 
     const rowsToInsert = [];
-    for (const place of qualified) {
-      if (rowsToInsert.length >= limit) break;
-      if (existingNames.has(place.title.toLowerCase())) continue;
 
-      const aiAudit = await analyzeAndDraftLead(place);
-      const email =
-        (Array.isArray(place.emails) && place.emails[0]) || place.email || "";
+    for (const item of rawItems) {
+      const name = (item.title || item.name || "").trim();
+      if (!name) continue;
+
+      const phone = (item.phone || item.phoneUnformatted || "").trim();
+      const dedupeKey = `${name.toLowerCase()}::${phone.toLowerCase()}`;
+      if (existingKeys.has(dedupeKey)) continue;
+      existingKeys.add(dedupeKey);
+
+      const website = (item.website || "").trim();
+      const category = (
+        item.categoryName ||
+        (Array.isArray(item.categories) ? item.categories[0] : "") ||
+        "Local Business"
+      ).trim();
+
+      // 1) Extract email from Apify's scrapeContacts output
+      const apifyEmails = [
+        ...(Array.isArray(item.emails) ? item.emails : []),
+        item.email,
+        item.contactEmail,
+      ];
+      let email = pickBestEmail(apifyEmails);
+
+      // 2) Fallback: fetch homepage HTML to extract public email if Apify missed it
+      if (!email && website) {
+        email = await scrapeWebsiteEmail(website);
+      }
+
+      const { severity, situation } = classifyLead(item);
+      const draft = buildDraftEmail(name, category, situation);
 
       rowsToInsert.push({
         id: `lead_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-        name: place.title,
-        category: place.categoryName || place.category || "Local Business",
-        address: place.address || "",
-        phone: place.phone || "",
+        name,
+        category,
+        phone,
         email,
-        website: place.website || "",
-        rating: place.totalScore || null,
-        reviews_count: Number(place.reviewsCount || 0),
-        google_maps_url: place.url || "",
-        severity: aiAudit.severity,
-        situation: aiAudit.situation,
-        draft_subject: aiAudit.draftSubject,
-        draft_body: aiAudit.draftBody,
+        website,
+        rating: Number(item.totalScore || item.rating || 0) || null,
+        reviews_count: Number(item.reviewsCount || 0),
+        severity,
+        situation,
         status: "new",
+        draft_subject: draft.subject,
+        draft_body: draft.body,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       });
     }
 
     if (rowsToInsert.length > 0) {
-      const { error } = await supabase
-        .from("outreach_leads")
-        .insert(rowsToInsert);
+      const { error } = await supabase.from("leads").insert(rowsToInsert);
       if (error) throw error;
-    }
-
-    if (runId) {
-      completedRuns.add(runId);
     }
 
     return res.status(200).json({
       ok: true,
-      added: rowsToInsert.length,
-      limit,
+      inserted: rowsToInsert.length,
+      withEmail: rowsToInsert.filter((r) => Boolean(r.email)).length,
     });
   } catch (err) {
     return res.status(500).json({ error: err.message });
