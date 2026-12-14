@@ -21,13 +21,19 @@ import {
 } from "../data/botKnowledge";
 
 const BOT_SIZE = 42;
-const GREETED_KEY = "daryl_bot_greeted_v2";
-const DOCKED_KEY = "daryl_bot_docked_v2";
+const GREETED_KEY = "daryl_bot_greeted_v3";
+const DOCKED_KEY = "daryl_bot_docked_v3";
+
+// Throw physics constants (ONLY active when user flicks/throws the bot)
+const GRAVITY = 0.52;
+const AIR_DRAG = 0.992;
+const WALL_BOUNCE = 0.58;
+const FLOOR_FRICTION = 0.82;
 
 export default function PortfolioBot() {
   const { open: openContactModal } = useContactModal();
 
-  // Poses: sleep | wake | idle | glide | explain | drag | nod
+  // Poses: sleep | wake | idle | glide | explain | drag | tumble | nod
   const [pose, setPose] = useState("sleep");
   const [facing, setFacing] = useState(1);
   const [eyeOffset, setEyeOffset] = useState({ x: 0, y: 0 });
@@ -53,7 +59,7 @@ export default function PortfolioBot() {
   const [aiError, setAiError] = useState("");
   const [chatHistory, setChatHistory] = useState([]);
 
-  // Smooth interpolation refs
+  // Position, Autonomous Patrol & Throw-Only Physics Refs
   const botRef = useRef(null);
   const inputRef = useRef(null);
   const posRef = useRef({
@@ -61,7 +67,11 @@ export default function PortfolioBot() {
     y: 120,
     targetX: 110,
     targetY: 120,
-    pinnedByUser: false,
+    vx: 0,
+    vy: 0,
+    throwing: false, // TRUE only while airborne from a user throw
+    patrolIndex: 0,
+    nextPatrolAt: 0,
   });
 
   const dragRef = useRef({
@@ -71,6 +81,11 @@ export default function PortfolioBot() {
     startY: 0,
     offsetX: 0,
     offsetY: 0,
+    lastX: 0,
+    lastY: 0,
+    lastTime: 0,
+    vx: 0,
+    vy: 0,
   });
 
   const poseRef = useRef("sleep");
@@ -88,7 +103,7 @@ export default function PortfolioBot() {
     return { vw, vh, minX, maxX, minY, maxY };
   }, []);
 
-  // Strict exclusion boxes so the bot NEVER sits inside cards or covers text
+  // Collect all card & text boxes so autonomous patrol NEVER enters a card
   const getForbiddenRects = useCallback(() => {
     const vh = window.innerHeight;
     const nodes = Array.from(
@@ -111,6 +126,7 @@ export default function PortfolioBot() {
     return rects;
   }, []);
 
+  // Push any resting/patrol target cleanly outside cards and text blocks
   const resolveSafePosition = useCallback(
     (rawX, rawY) => {
       const { minX, maxX, minY, maxY, vw } = getBounds();
@@ -151,27 +167,56 @@ export default function PortfolioBot() {
     [getBounds, getForbiddenRects],
   );
 
-  const computeSectionPerch = useCallback(() => {
-    const { maxX, maxY, minY } = getBounds();
-    if (minimalDock) {
-      return { x: maxX - 6, y: maxY - 6 };
-    }
+  // Pick intentional, non-intrusive patrol waypoints around the active section
+  const pickNextPatrolWaypoint = useCallback(
+    (sectionId, stepIdx) => {
+      const { minX, maxX, minY, maxY } = getBounds();
+      if (minimalDock) {
+        return { x: maxX - 6, y: maxY - 6 };
+      }
 
-    const activeSec = document.querySelector(
-      `main section[id="${currentSection}"]`,
-    );
-    if (activeSec) {
-      const heading = activeSec.querySelector("h2, h1");
-      if (heading) {
-        const hr = heading.getBoundingClientRect();
-        if (hr.top >= minY + 20 && hr.top <= maxY - 40) {
-          return resolveSafePosition(hr.right + 16, hr.top - 6);
+      const activeSec = document.querySelector(
+        `main section[id="${sectionId}"]`,
+      );
+      const candidates = [];
+
+      if (activeSec) {
+        const heading = activeSec.querySelector("h2, h1");
+        if (heading) {
+          const hr = heading.getBoundingClientRect();
+          if (hr.top >= minY && hr.top <= maxY) {
+            // Waypoint A: Right beside the section heading
+            candidates.push({ x: hr.right + 18, y: hr.top - 4 });
+            // Waypoint B: Above the top-left of the section
+            candidates.push({ x: hr.left, y: hr.top - BOT_SIZE - 8 });
+          }
+        }
+
+        // Waypoint C: Perched cleanly above the top border of a visible card in this section
+        const cards = Array.from(activeSec.querySelectorAll(".rounded-2xl"));
+        for (const card of cards.slice(0, 2)) {
+          const cr = card.getBoundingClientRect();
+          if (cr.top >= minY + 46 && cr.top <= maxY) {
+            candidates.push({
+              x: cr.right - BOT_SIZE - 14,
+              y: cr.top - BOT_SIZE - 6,
+            });
+          }
         }
       }
-    }
 
-    return resolveSafePosition(maxX - 8, maxY - 12);
-  }, [currentSection, getBounds, minimalDock, resolveSafePosition]);
+      // Always include safe outer-margin waypoints so he can patrol the perimeter calmly
+      candidates.push(
+        { x: maxX - 10, y: Math.min(maxY - 20, 190) },
+        { x: maxX - 10, y: maxY - 16 },
+        { x: minX + 6, y: maxY - 16 },
+      );
+
+      const chosen = candidates[stepIdx % candidates.length];
+      return resolveSafePosition(chosen.x, chosen.y);
+    },
+    [getBounds, minimalDock, resolveSafePosition],
+  );
 
   const updateBubblePosition = useCallback(() => {
     const p = posRef.current;
@@ -242,7 +287,11 @@ export default function PortfolioBot() {
       y: startY,
       targetX: startX,
       targetY: startY,
-      pinnedByUser: false,
+      vx: 0,
+      vy: 0,
+      throwing: false,
+      patrolIndex: 0,
+      nextPatrolAt: performance.now() + 4500,
     };
 
     if (botRef.current) {
@@ -255,7 +304,7 @@ export default function PortfolioBot() {
     }
 
     const wakeTimer = setTimeout(() => {
-      if (dragRef.current.active) return;
+      if (dragRef.current.active || posRef.current.throwing) return;
       sessionStorage.setItem(GREETED_KEY, "1");
       const hr = new Date().getHours();
       const timeNote =
@@ -265,10 +314,10 @@ export default function PortfolioBot() {
       showBubble(
         {
           title: "Co-Pilot Ready · Press ? Anytime",
-          text: `${timeNote}I quietly watch which section you're viewing—click me for architecture breakdowns or to scope a project.`,
+          text: `${timeNote}I patrol the margins to guide you—click me for architecture X-rays, or drag & toss me around!`,
           isStatusOnly: true,
         },
-        3800,
+        4200,
         "wake",
       );
     }, 1800);
@@ -301,37 +350,108 @@ export default function PortfolioBot() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [handleCloseBubble, menuOpen, tip, updateBubblePosition]);
 
-  // Smooth 60fps glide interpolation
+  // Unified 60fps Loop:
+  // 1) If `throwing === true` -> full gravity, wall bounce, and floor friction
+  // 2) Otherwise -> calm autonomous section patrol along card-free waypoints
   useEffect(() => {
     let rafId;
-    const tick = () => {
+
+    const tick = (now) => {
       const p = posRef.current;
       const d = dragRef.current;
+      const { minX, maxX, minY, maxY } = getBounds();
 
-      if (!d.active && poseRef.current !== "sleep") {
-        const dx = p.targetX - p.x;
-        const dy = p.targetY - p.y;
-        const dist = Math.hypot(dx, dy);
+      if (!d.active) {
+        if (p.throwing) {
+          // --- THROW PHYSICS MODE (ONLY ACTIVE WHEN FLUNG BY USER) ---
+          p.vy += GRAVITY;
+          p.vx *= AIR_DRAG;
+          p.vy *= AIR_DRAG;
+          p.x += p.vx;
+          p.y += p.vy;
 
-        if (dist > 0.6) {
-          p.x += dx * 0.085;
-          p.y += dy * 0.085;
-          if (Math.abs(dx) > 1.5) {
-            setFacing(dx > 0 ? 1 : -1);
+          if (Math.abs(p.vx) > 0.8) {
+            setFacing(p.vx > 0 ? 1 : -1);
           }
-          if (
-            poseRef.current !== "explain" &&
-            poseRef.current !== "wake" &&
-            poseRef.current !== "nod" &&
-            !menuOpen
-          ) {
-            setPose("glide");
+
+          // Left / Right viewport bounce
+          if (p.x <= minX) {
+            p.x = minX;
+            p.vx = Math.abs(p.vx) * WALL_BOUNCE;
+          } else if (p.x >= maxX) {
+            p.x = maxX;
+            p.vx = -Math.abs(p.vx) * WALL_BOUNCE;
           }
-        } else {
-          p.x = p.targetX;
-          p.y = p.targetY;
-          if (poseRef.current === "glide") {
-            setPose(tip ? "explain" : "idle");
+
+          // Ceiling bounce
+          if (p.y <= minY) {
+            p.y = minY;
+            p.vy = Math.abs(p.vy) * WALL_BOUNCE;
+          }
+
+          // Floor bounce + friction
+          if (p.y >= maxY) {
+            p.y = maxY;
+            if (Math.abs(p.vy) > 2.2) {
+              p.vy = -p.vy * WALL_BOUNCE;
+              p.vx *= FLOOR_FRICTION;
+            } else {
+              p.vy = 0;
+              p.vx *= 0.72;
+            }
+          }
+
+          // Once the throw settles, turn physics OFF and glide outside any card
+          if (Math.hypot(p.vx, p.vy) < 0.45 && p.y >= maxY - 2) {
+            p.throwing = false;
+            p.vx = 0;
+            p.vy = 0;
+            const safeLanding = resolveSafePosition(p.x, p.y);
+            p.targetX = safeLanding.x;
+            p.targetY = safeLanding.y;
+            p.nextPatrolAt = now + 4500;
+            setPose("nod");
+            setTimeout(() => {
+              setPose((curr) => (curr === "nod" ? "idle" : curr));
+            }, 900);
+          }
+        } else if (poseRef.current !== "sleep") {
+          // --- AUTONOMOUS SECTION PATROL MODE (ZERO GRAVITY, ZERO CARD OVERLAP) ---
+          if (!menuOpen && !tip && !minimalDock && now >= p.nextPatrolAt) {
+            p.patrolIndex += 1;
+            const nextWp = pickNextPatrolWaypoint(
+              currentSection,
+              p.patrolIndex,
+            );
+            p.targetX = nextWp.x;
+            p.targetY = nextWp.y;
+            p.nextPatrolAt = now + 5200;
+          }
+
+          const dx = p.targetX - p.x;
+          const dy = p.targetY - p.y;
+          const dist = Math.hypot(dx, dy);
+
+          if (dist > 0.6) {
+            p.x += dx * 0.055;
+            p.y += dy * 0.055;
+            if (Math.abs(dx) > 1.5) {
+              setFacing(dx > 0 ? 1 : -1);
+            }
+            if (
+              poseRef.current !== "explain" &&
+              poseRef.current !== "wake" &&
+              poseRef.current !== "nod" &&
+              !menuOpen
+            ) {
+              setPose("glide");
+            }
+          } else {
+            p.x = p.targetX;
+            p.y = p.targetY;
+            if (poseRef.current === "glide") {
+              setPose(tip ? "explain" : "idle");
+            }
           }
         }
       }
@@ -345,9 +465,17 @@ export default function PortfolioBot() {
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [menuOpen, tip]);
+  }, [
+    currentSection,
+    getBounds,
+    menuOpen,
+    minimalDock,
+    pickNextPatrolWaypoint,
+    resolveSafePosition,
+    tip,
+  ]);
 
-  // Auto-dismiss status greeting on scroll + update section perch
+  // Update active section on scroll & smoothly guide him to the new section's safe perch
   useEffect(() => {
     const handleScroll = () => {
       const sections = Array.from(
@@ -362,11 +490,12 @@ export default function PortfolioBot() {
           activeId = sec.id;
         }
       }
+
+      const sectionChanged = activeId !== currentSection;
       setCurrentSection(activeId);
 
-      if (dragRef.current.active) return;
+      if (dragRef.current.active || posRef.current.throwing) return;
 
-      // Immediately close transient wake greeting when user scrolls
       if (tip?.isStatusOnly) {
         if (autoCloseTimerRef.current) clearTimeout(autoCloseTimerRef.current);
         setTip(null);
@@ -377,10 +506,17 @@ export default function PortfolioBot() {
         setPose("idle");
       }
 
-      if (!posRef.current.pinnedByUser && !menuOpen && !tip) {
-        const safe = computeSectionPerch();
+      if (!menuOpen && !tip) {
+        if (sectionChanged) {
+          posRef.current.patrolIndex = 0;
+        }
+        const safe = pickNextPatrolWaypoint(
+          activeId,
+          posRef.current.patrolIndex,
+        );
         posRef.current.targetX = safe.x;
         posRef.current.targetY = safe.y;
+        posRef.current.nextPatrolAt = performance.now() + 5000;
       } else {
         const safeCurrent = resolveSafePosition(
           posRef.current.targetX,
@@ -397,9 +533,15 @@ export default function PortfolioBot() {
       window.removeEventListener("scroll", handleScroll);
       window.removeEventListener("resize", handleScroll);
     };
-  }, [computeSectionPerch, menuOpen, resolveSafePosition, tip]);
+  }, [
+    currentSection,
+    menuOpen,
+    pickNextPatrolWaypoint,
+    resolveSafePosition,
+    tip,
+  ]);
 
-  // Dwell-Time Curiosity: If visitor pauses on a card for 3.5s, perch outside & show subtle "i" badge
+  // Dwell-Time Curiosity: If visitor pauses on a card for 3.2s, perch outside its top border & show "i" badge
   useEffect(() => {
     const handleMouseOver = (e) => {
       const cardEl = e.target.closest(
@@ -417,27 +559,33 @@ export default function PortfolioBot() {
         clearTimeout(dwellTimerRef.current);
 
         dwellTimerRef.current = setTimeout(() => {
-          if (minimalDock || menuOpen || tip || dragRef.current.active) return;
-          setHasDwellInsight(true);
-          if (!posRef.current.pinnedByUser) {
-            const r = cardEl.getBoundingClientRect();
-            const safePerch = resolveSafePosition(
-              r.right - BOT_SIZE - 12,
-              r.top - BOT_SIZE - 6,
-            );
-            posRef.current.targetX = safePerch.x;
-            posRef.current.targetY = safePerch.y;
+          if (
+            minimalDock ||
+            menuOpen ||
+            tip ||
+            dragRef.current.active ||
+            posRef.current.throwing
+          ) {
+            return;
           }
-        }, 3500);
+          setHasDwellInsight(true);
+          const r = cardEl.getBoundingClientRect();
+          const safePerch = resolveSafePosition(
+            r.right - BOT_SIZE - 12,
+            r.top - BOT_SIZE - 6,
+          );
+          posRef.current.targetX = safePerch.x;
+          posRef.current.targetY = safePerch.y;
+          posRef.current.nextPatrolAt = performance.now() + 7000;
+        }, 3200);
       }
     };
 
-    // Subtle nod reaction when visitor copies email or clicks contact links
     const handleCopy = () => {
       setPose("nod");
       setTimeout(() => {
         setPose((p) => (p === "nod" ? "idle" : p));
-      }, 1200);
+      }, 1100);
     };
 
     document.addEventListener("mouseover", handleMouseOver, { passive: true });
@@ -449,7 +597,7 @@ export default function PortfolioBot() {
     };
   }, [focusedCardTitle, menuOpen, minimalDock, resolveSafePosition, tip]);
 
-  // Eye tracking & drag handlers
+  // Eye tracking, Dragging & Throw Release Velocity Calculation
   useEffect(() => {
     const handlePointerMove = (e) => {
       const p = posRef.current;
@@ -468,9 +616,20 @@ export default function PortfolioBot() {
         d.moved = true;
       }
 
+      const now = performance.now();
+      const dt = Math.max(8, now - d.lastTime);
       const { minX, maxX, minY, maxY } = getBounds();
       const nextX = Math.min(Math.max(minX, e.clientX - d.offsetX), maxX);
       const nextY = Math.min(Math.max(minY, e.clientY - d.offsetY), maxY);
+
+      // Smoothed throw velocity in px/frame (~16.6ms)
+      const instantVx = ((nextX - d.lastX) / dt) * 16.6;
+      const instantVy = ((nextY - d.lastY) / dt) * 16.6;
+      d.vx = d.vx * 0.45 + instantVx * 0.55;
+      d.vy = d.vy * 0.45 + instantVy * 0.55;
+      d.lastX = nextX;
+      d.lastY = nextY;
+      d.lastTime = now;
 
       p.x = nextX;
       p.y = nextY;
@@ -492,11 +651,25 @@ export default function PortfolioBot() {
         return;
       }
 
-      const safeDrop = resolveSafePosition(posRef.current.x, posRef.current.y);
-      posRef.current.targetX = safeDrop.x;
-      posRef.current.targetY = safeDrop.y;
-      posRef.current.pinnedByUser = true;
-      setPose("idle");
+      const throwSpeed = Math.hypot(d.vx, d.vy);
+      if (throwSpeed > 3.5) {
+        // User flung/threw him! Activate physics until he lands & settles
+        posRef.current.vx = Math.max(-26, Math.min(26, d.vx));
+        posRef.current.vy = Math.max(-26, Math.min(26, d.vy));
+        posRef.current.throwing = true;
+        setPose("tumble");
+      } else {
+        // Gentle drop: snap outside any card & resume autonomous patrol
+        posRef.current.throwing = false;
+        const safeDrop = resolveSafePosition(
+          posRef.current.x,
+          posRef.current.y,
+        );
+        posRef.current.targetX = safeDrop.x;
+        posRef.current.targetY = safeDrop.y;
+        posRef.current.nextPatrolAt = performance.now() + 4500;
+        setPose("idle");
+      }
     };
 
     window.addEventListener("pointermove", handlePointerMove, {
@@ -521,6 +694,10 @@ export default function PortfolioBot() {
     setAiError("");
 
     const p = posRef.current;
+    p.throwing = false;
+    p.vx = 0;
+    p.vy = 0;
+
     dragRef.current = {
       active: true,
       moved: false,
@@ -528,6 +705,11 @@ export default function PortfolioBot() {
       startY: e.clientY,
       offsetX: e.clientX - p.x,
       offsetY: e.clientY - p.y,
+      lastX: p.x,
+      lastY: p.y,
+      lastTime: performance.now(),
+      vx: 0,
+      vy: 0,
     };
     setPose("drag");
   };
@@ -648,17 +830,17 @@ export default function PortfolioBot() {
               </span>
             </span>
             <div className="flex items-center gap-1 shrink-0">
-              {(posRef.current.pinnedByUser || minimalDock) && (
+              {minimalDock && (
                 <button
                   type="button"
-                  title="Resume smart section perching"
+                  title="Resume autonomous section patrol"
                   onClick={() => {
-                    posRef.current.pinnedByUser = false;
                     setMinimalDock(false);
                     sessionStorage.removeItem(DOCKED_KEY);
-                    const safe = computeSectionPerch();
+                    const safe = pickNextPatrolWaypoint(currentSection, 0);
                     posRef.current.targetX = safe.x;
                     posRef.current.targetY = safe.y;
+                    posRef.current.nextPatrolAt = performance.now() + 4500;
                   }}
                   className="p-1 rounded-md text-faint hover:text-accent transition-colors"
                 >
@@ -678,7 +860,6 @@ export default function PortfolioBot() {
 
           {menuOpen ? (
             <div className="space-y-2 mt-2">
-              {/* Live Context Pill */}
               <div className="flex items-center justify-between gap-1.5 rounded-lg bg-bg border border-line px-2.5 py-1 font-mono text-[10px] text-muted">
                 <span className="inline-flex items-center gap-1.5 truncate">
                   <MapPin size={11} className="text-accent shrink-0" />
@@ -692,7 +873,6 @@ export default function PortfolioBot() {
                 <span className="text-[9px] text-faint shrink-0">[?]</span>
               </div>
 
-              {/* Architecture X-Ray button when hovering/viewing a specific card */}
               {focusedCardTitle && (
                 <button
                   type="button"
@@ -726,7 +906,6 @@ export default function PortfolioBot() {
                 ))}
               </div>
 
-              {/* Interactive Project Fit & Question Input */}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -836,7 +1015,7 @@ export default function PortfolioBot() {
         </div>
       )}
 
-      {/* Calm, Hovering SVG Co-Pilot Robot */}
+      {/* Autonomous Patrol & Throw-Physics Robot */}
       <div
         role="button"
         tabIndex={0}
@@ -848,17 +1027,18 @@ export default function PortfolioBot() {
             setMenuOpen((v) => !v);
           }
         }}
-        aria-label="Interactive AI portfolio co-pilot (click to ask or press ?)"
-        title="Click to ask about Daryl's work · Press ? anytime"
+        aria-label="Interactive AI portfolio co-pilot (click to ask, drag & toss for physics)"
+        title="Click to ask · Drag & throw me around!"
         className={`pointer-events-auto group relative w-[42px] h-[42px] flex items-center justify-center touch-none focus:outline-none transition-transform duration-300 ${
           pose === "drag"
             ? "cursor-grabbing scale-110"
-            : pose === "nod"
-              ? "animate-bounce"
-              : "cursor-pointer hover:scale-105"
+            : pose === "tumble"
+              ? "animate-spin"
+              : pose === "nod"
+                ? "animate-bounce"
+                : "cursor-pointer hover:scale-105"
         }`}
       >
-        {/* Silent Dwell-Time Curiosity Badge (No pop-up text, just a clean "i" indicator) */}
         {hasDwellInsight && !menuOpen && !tip && (
           <span className="absolute -top-2 -right-1 z-10 flex h-4 w-4 items-center justify-center rounded-full bg-accent text-bg font-mono text-[10px] font-bold shadow-md animate-bounce">
             i
@@ -876,7 +1056,11 @@ export default function PortfolioBot() {
           <ellipse
             cx="32"
             cy="60"
-            rx={pose === "glide" || pose === "drag" ? "8" : "13"}
+            rx={
+              pose === "glide" || pose === "drag" || pose === "tumble"
+                ? "8"
+                : "13"
+            }
             ry="2.5"
             className="fill-black/25 transition-all duration-200"
           />
@@ -912,8 +1096,11 @@ export default function PortfolioBot() {
           <rect
             x="8"
             y={
-              pose === "wake" || pose === "explain" || pose === "nod"
-                ? "26"
+              pose === "wake" ||
+              pose === "explain" ||
+              pose === "nod" ||
+              pose === "tumble"
+                ? "24"
                 : "33"
             }
             width="6"
@@ -927,8 +1114,11 @@ export default function PortfolioBot() {
           <rect
             x="50"
             y={
-              pose === "wake" || pose === "explain" || pose === "nod"
-                ? "26"
+              pose === "wake" ||
+              pose === "explain" ||
+              pose === "nod" ||
+              pose === "tumble"
+                ? "24"
                 : "33"
             }
             width="6"
@@ -969,6 +1159,19 @@ export default function PortfolioBot() {
             >
               <line x1="23.5" y1="28.5" x2="29.5" y2="28.5" />
               <line x1="34.5" y1="28.5" x2="40.5" y2="28.5" />
+            </g>
+          ) : pose === "tumble" ? (
+            /* Dizzy X-eyes while thrown through the air */
+            <g
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              className="text-accent"
+            >
+              <line x1="24" y1="25.5" x2="29" y2="30.5" />
+              <line x1="29" y1="25.5" x2="24" y2="30.5" />
+              <line x1="35" y1="25.5" x2="40" y2="30.5" />
+              <line x1="40" y1="25.5" x2="35" y2="30.5" />
             </g>
           ) : pose === "wake" || pose === "explain" || pose === "nod" ? (
             <g
