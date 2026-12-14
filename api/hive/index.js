@@ -1,4 +1,4 @@
-import { supabase } from "./_supabase.js"; // change to "../_supabase.js" if inside api/hive/index.js
+import { supabase } from "../_supabase.js";
 
 const SIXTY_DAYS_MS = 60 * 24 * 60 * 60 * 1000;
 
@@ -73,7 +73,7 @@ export default async function handler(req, res) {
       const { id, status, application_pitch, restore } = req.body || {};
       if (!id) return res.status(400).json({ error: "Missing job id" });
 
-      const updates = { updated_at: new Date().toISOString() };
+      const updates = {};
       if (restore) updates.deleted_at = null;
       if (status) updates.status = status;
       if (application_pitch !== undefined)
@@ -104,10 +104,7 @@ export default async function handler(req, res) {
       } else {
         const { error } = await supabase
           .from("hive_jobs")
-          .update({
-            deleted_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          })
+          .update({ deleted_at: new Date().toISOString() })
           .eq("id", id);
         if (error) throw error;
       }
