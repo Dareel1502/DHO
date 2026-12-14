@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { Trash2, RotateCcw } from "lucide-react";
 
 const PIPELINE_STAGES = [
   { id: "all", label: "All Leads" },
@@ -7,6 +8,7 @@ const PIPELINE_STAGES = [
   { id: "due_followup", label: "7-Day Follow-Up Due" },
   { id: "followed_up", label: "Followed Up" },
   { id: "replied", label: "Replied / Won" },
+  { id: "trash", label: "Recently Deleted" },
 ];
 
 const SEVERITY_STYLES = {
@@ -23,6 +25,7 @@ export default function OutsearchTab({ token, onBusyChange }) {
   const [banner, setBanner] = useState("");
 
   const [leads, setLeads] = useState([]);
+  const [trashedLeads, setTrashedLeads] = useState([]);
   const [loadingLeads, setLoadingLeads] = useState(true);
   const [stageFilter, setStageFilter] = useState("all");
   const [selectedLead, setSelectedLead] = useState(null);
@@ -40,9 +43,14 @@ export default function OutsearchTab({ token, onBusyChange }) {
 
   async function fetchLeads() {
     try {
-      const res = await fetch("/api/leads", { headers: authHeaders });
-      const data = await res.json();
-      if (data.leads) setLeads(data.leads);
+      const [activeRes, trashRes] = await Promise.all([
+        fetch("/api/leads", { headers: authHeaders }),
+        fetch("/api/leads?trash=1", { headers: authHeaders }),
+      ]);
+      const activeData = await activeRes.json();
+      const trashData = await trashRes.json();
+      if (activeData.leads) setLeads(activeData.leads);
+      if (trashData.leads) setTrashedLeads(trashData.leads);
     } finally {
       setLoadingLeads(false);
     }
@@ -76,7 +84,7 @@ export default function OutsearchTab({ token, onBusyChange }) {
       scrapeTimerRef.current = setTimeout(async () => {
         await fetchLeads();
         onBusyChange?.(false);
-      }, 35000);
+      }, 45000);
     } catch (err) {
       setBanner(`Error: ${err.message}`);
       onBusyChange?.(false);
@@ -131,13 +139,61 @@ export default function OutsearchTab({ token, onBusyChange }) {
     fetchLeads();
   }
 
-  const filteredLeads = leads.filter((lead) => {
-    if (stageFilter === "all") return true;
-    if (stageFilter === "due_followup") return lead.followUpDue;
-    if (stageFilter === "replied")
-      return lead.status === "replied" || lead.status === "won";
-    return lead.status === stageFilter;
-  });
+  async function handleDeleteLead(lead, permanent = false) {
+    if (permanent) {
+      setTrashedLeads((prev) => prev.filter((l) => l.id !== lead.id));
+    } else {
+      setLeads((prev) => prev.filter((l) => l.id !== lead.id));
+      setTrashedLeads((prev) => [{ ...lead, daysRemaining: 60 }, ...prev]);
+    }
+
+    const res = await fetch(
+      `/api/leads?id=${encodeURIComponent(lead.id)}${permanent ? "&permanent=1" : ""}`,
+      {
+        method: "DELETE",
+        headers: authHeaders,
+        body: JSON.stringify({ id: lead.id, permanent }),
+      },
+    );
+    if (!res.ok) {
+      await fetchLeads();
+      setBanner("Could not delete lead. Check Supabase deleted_at column.");
+      return;
+    }
+    setBanner(
+      permanent
+        ? `Permanently deleted "${lead.name}".`
+        : `Moved "${lead.name}" to Recently Deleted (auto-deletes in 60 days).`,
+    );
+  }
+
+  async function handleRestoreLead(lead) {
+    setTrashedLeads((prev) => prev.filter((l) => l.id !== lead.id));
+    setLeads((prev) => [lead, ...prev]);
+
+    const res = await fetch("/api/leads", {
+      method: "PATCH",
+      headers: authHeaders,
+      body: JSON.stringify({ id: lead.id, restore: true }),
+    });
+    if (!res.ok) {
+      await fetchLeads();
+      return;
+    }
+    setBanner(`Restored "${lead.name}" back to your pipeline.`);
+  }
+
+  const isTrashView = stageFilter === "trash";
+
+  const filteredLeads = isTrashView
+    ? trashedLeads
+    : leads.filter((lead) => {
+        if (stageFilter === "all") return true;
+        if (stageFilter === "due_followup") return lead.followUpDue;
+        if (stageFilter === "replied")
+          return lead.status === "replied" || lead.status === "won";
+        return lead.status === stageFilter;
+      });
 
   const dueCount = leads.filter((l) => l.followUpDue).length;
 
@@ -216,7 +272,9 @@ export default function OutsearchTab({ token, onBusyChange }) {
             className={`rounded-full border px-4 py-1.5 font-mono text-xs transition ${
               stageFilter === stage.id
                 ? "bg-text text-bg border-text font-medium"
-                : "border-line bg-surface text-muted hover:text-text"
+                : stage.id === "trash"
+                  ? "border-line bg-surface text-muted hover:text-red-400"
+                  : "border-line bg-surface text-muted hover:text-text"
             }`}
           >
             {stage.label}
@@ -225,17 +283,30 @@ export default function OutsearchTab({ token, onBusyChange }) {
                 {dueCount}
               </span>
             )}
+            {stage.id === "trash" && trashedLeads.length > 0 && (
+              <span className="ml-2 rounded-full bg-red-500/20 px-2 py-0.5 text-[10px] text-red-400">
+                {trashedLeads.length}
+              </span>
+            )}
           </button>
         ))}
       </div>
+
+      {isTrashView && (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 font-mono text-xs text-amber-200">
+          Items in Recently Deleted can be restored anytime and are permanently
+          removed after 60 days.
+        </div>
+      )}
 
       {/* Filtered Leads List */}
       {loadingLeads ? (
         <p className="font-mono text-xs text-muted">Loading pipeline...</p>
       ) : filteredLeads.length === 0 ? (
         <div className="rounded-2xl border border-line bg-surface p-10 text-center font-mono text-xs text-muted">
-          No leads in this stage yet. Run an Apify search above to pull growing
-          local businesses.
+          {isTrashView
+            ? "Recently Deleted is empty."
+            : "No leads in this stage yet. Run an Apify search above to pull growing local businesses."}
         </div>
       ) : (
         <div className="space-y-4">
@@ -254,7 +325,12 @@ export default function OutsearchTab({ token, onBusyChange }) {
                     >
                       {lead.severity} ALERT
                     </span>
-                    {lead.followUpDue && (
+                    {isTrashView && (
+                      <span className="rounded-md border border-red-500/40 bg-red-500/15 px-2.5 py-0.5 font-mono text-[10px] text-red-300">
+                        {lead.daysRemaining ?? 60} DAYS LEFT
+                      </span>
+                    )}
+                    {!isTrashView && lead.followUpDue && (
                       <span className="rounded-md border border-red-500/40 bg-red-500/15 px-2.5 py-0.5 font-mono text-[10px] text-red-300">
                         7-DAY FOLLOW-UP DUE
                       </span>
@@ -290,37 +366,81 @@ export default function OutsearchTab({ token, onBusyChange }) {
                       )}
                     </span>
                     {lead.phone && <span>Phone: {lead.phone}</span>}
-                    {lead.email && <span>Email: {lead.email}</span>}
+                    <span>
+                      Email:{" "}
+                      {lead.email ? (
+                        <a
+                          href={`mailto:${lead.email}`}
+                          className="text-emerald-400 underline"
+                        >
+                          {lead.email}
+                        </a>
+                      ) : (
+                        <span className="text-faint">None on site</span>
+                      )}
+                    </span>
                   </div>
                 </div>
 
                 {/* Right Controls */}
                 <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                  <select
-                    value={lead.status}
-                    onChange={(e) =>
-                      handleStatusChange(lead.id, e.target.value)
-                    }
-                    className="rounded-xl border border-line bg-bg px-3 py-2 font-mono text-xs text-text focus:border-accent focus:outline-none"
-                  >
-                    <option value="new">New Lead</option>
-                    <option value="contacted">Waiting for Response</option>
-                    <option value="followed_up">Followed Up (Day 7)</option>
-                    <option value="replied">Replied</option>
-                    <option value="won">Closed / Won</option>
-                  </select>
+                  {isTrashView ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleRestoreLead(lead)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2 font-mono text-xs text-emerald-300 hover:bg-emerald-500/20 transition"
+                      >
+                        <RotateCcw size={13} />
+                        Restore
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteLead(lead, true)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/40 bg-red-500/10 px-3.5 py-2 font-mono text-xs text-red-400 hover:bg-red-500/20 transition"
+                      >
+                        <Trash2 size={13} />
+                        Delete Forever
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <select
+                        value={lead.status}
+                        onChange={(e) =>
+                          handleStatusChange(lead.id, e.target.value)
+                        }
+                        className="rounded-xl border border-line bg-bg px-3 py-2 font-mono text-xs text-text focus:border-accent focus:outline-none"
+                      >
+                        <option value="new">New Lead</option>
+                        <option value="contacted">Waiting for Response</option>
+                        <option value="followed_up">Followed Up (Day 7)</option>
+                        <option value="replied">Replied</option>
+                        <option value="won">Closed / Won</option>
+                      </select>
 
-                  <button
-                    type="button"
-                    onClick={() => openComposer(lead)}
-                    className="rounded-xl bg-text text-bg px-4 py-2 font-mono text-xs font-medium hover:bg-accent transition"
-                  >
-                    {lead.followUpDue
-                      ? "Send 7-Day Follow-Up"
-                      : lead.status === "contacted"
-                        ? "Resend / Follow-Up"
-                        : "AI Send Gmail"}
-                  </button>
+                      <button
+                        type="button"
+                        onClick={() => openComposer(lead)}
+                        className="rounded-xl bg-text text-bg px-4 py-2 font-mono text-xs font-medium hover:bg-accent transition"
+                      >
+                        {lead.followUpDue
+                          ? "Send 7-Day Follow-Up"
+                          : lead.status === "contacted"
+                            ? "Resend / Follow-Up"
+                            : "AI Send Gmail"}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteLead(lead, false)}
+                        title="Move to Recently Deleted"
+                        className="p-2 rounded-xl border border-line bg-bg text-faint hover:text-red-400 hover:border-red-400/50 transition"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             </div>

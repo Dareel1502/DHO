@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Lock,
   ShieldCheck,
@@ -60,59 +60,95 @@ export default function AdminPanel({ onExit }) {
   const [sendingReply, setSendingReply] = useState(false);
   const [replyNotice, setReplyNotice] = useState("");
 
-  const fetchDashboard = async (activeToken = token) => {
-    if (!activeToken) return;
-    setLoadingData(true);
-    try {
-      const [adminRes, leadsRes, hiveRes] = await Promise.all([
-        fetch("/api/admin", {
-          headers: { Authorization: `Bearer ${activeToken}` },
-        }),
-        fetch("/api/leads", {
-          headers: { Authorization: `Bearer ${activeToken}` },
-        }).catch(() => null),
-        fetch("/api/hive", {
-          headers: { Authorization: `Bearer ${activeToken}` },
-        }).catch(() => null),
-      ]);
+  const fetchingRef = useRef(false);
 
-      if (adminRes.status === 401) {
-        sessionStorage.removeItem(TOKEN_KEY);
-        setToken("");
-        return;
+  const fetchDashboard = useCallback(
+    async (activeToken = token) => {
+      if (!activeToken || fetchingRef.current) return;
+      fetchingRef.current = true;
+      setLoadingData(true);
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+      try {
+        const [adminRes, leadsRes, hiveRes] = await Promise.all([
+          fetch("/api/admin", {
+            headers: { Authorization: `Bearer ${activeToken}` },
+            signal: controller.signal,
+          }),
+          fetch("/api/leads", {
+            headers: { Authorization: `Bearer ${activeToken}` },
+            signal: controller.signal,
+          }).catch(() => null),
+          fetch("/api/hive", {
+            headers: { Authorization: `Bearer ${activeToken}` },
+            signal: controller.signal,
+          }).catch(() => null),
+        ]);
+
+        if (adminRes.status === 401) {
+          sessionStorage.removeItem(TOKEN_KEY);
+          setToken("");
+          return;
+        }
+
+        if (adminRes.ok) {
+          const json = await adminRes.json();
+          setData(json);
+        }
+
+        if (leadsRes && leadsRes.ok) {
+          const leadsJson = await leadsRes.json();
+          setLeads(Array.isArray(leadsJson.leads) ? leadsJson.leads : []);
+        }
+
+        if (hiveRes && hiveRes.ok) {
+          const hiveJson = await hiveRes.json();
+          setHiveJobs(Array.isArray(hiveJson.jobs) ? hiveJson.jobs : []);
+        }
+      } catch {
+        // Abort or transient network error — always release Syncing spinner
+      } finally {
+        clearTimeout(timeoutId);
+        fetchingRef.current = false;
+        setLoadingData(false);
       }
+    },
+    [token],
+  );
 
-      const json = await adminRes.json();
-      setData(json);
-
-      if (leadsRes && leadsRes.ok) {
-        const leadsJson = await leadsRes.json();
-        setLeads(Array.isArray(leadsJson.leads) ? leadsJson.leads : []);
-      }
-
-      if (hiveRes && hiveRes.ok) {
-        const hiveJson = await hiveRes.json();
-        setHiveJobs(Array.isArray(hiveJson.jobs) ? hiveJson.jobs : []);
-      }
-    } catch {
-      // Keep current state on transient network error
-    } finally {
-      setLoadingData(false);
-    }
-  };
-
-  useEffect(() => {
-    if (token) {
-      fetchDashboard(token);
-    }
-  }, [token]);
-
-  // Auto-sync Overview analytics whenever you return to Overview or a background scan completes
+  // Fetch on login and whenever switching back to Overview
   useEffect(() => {
     if (token && tab === "overview") {
       fetchDashboard(token);
     }
-  }, [tab]);
+  }, [token, tab, fetchDashboard]);
+
+  // Stable callbacks so HiveTab & OutsearchTab never trigger infinite re-render loops
+  const handleOutsearchBusyChange = useCallback(
+    (busy) => {
+      setOutsearchBusy((prev) => {
+        if (prev && !busy) {
+          fetchDashboard(token);
+        }
+        return busy;
+      });
+    },
+    [fetchDashboard, token],
+  );
+
+  const handleHiveBusyChange = useCallback(
+    (busy) => {
+      setHiveBusy((prev) => {
+        if (prev && !busy) {
+          fetchDashboard(token);
+        }
+        return busy;
+      });
+    },
+    [fetchDashboard, token],
+  );
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -689,22 +725,13 @@ export default function AdminPanel({ onExit }) {
           <div className={tab === "outsearch" ? "block" : "hidden"}>
             <OutsearchTab
               token={token}
-              onBusyChange={(busy) => {
-                setOutsearchBusy(busy);
-                if (!busy) fetchDashboard(token);
-              }}
+              onBusyChange={handleOutsearchBusyChange}
             />
           </div>
 
           {/* TAB 2: THE HIVE (Persistent mount: keeps running & preserves state on tab switch) */}
           <div className={tab === "hive" ? "block" : "hidden"}>
-            <HiveTab
-              token={token}
-              onBusyChange={(busy) => {
-                setHiveBusy(busy);
-                if (!busy) fetchDashboard(token);
-              }}
-            />
+            <HiveTab token={token} onBusyChange={handleHiveBusyChange} />
           </div>
 
           {/* TAB 3: OVERVIEW (Unified Analytics, Graphs & Status Report) */}

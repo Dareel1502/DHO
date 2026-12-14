@@ -12,6 +12,7 @@ import {
   Sparkles,
   Loader2,
   Trash2,
+  RotateCcw,
   CheckCircle2,
   Calendar,
   BookOpen,
@@ -199,6 +200,8 @@ function BeeBotAvatar({ role, active, label, task }) {
 
 export default function HiveTab({ token, onBusyChange }) {
   const [jobs, setJobs] = useState([]);
+  const [trashedJobs, setTrashedJobs] = useState([]);
+  const [viewTrash, setViewTrash] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // Universal Search / Scout State (Any Role + Remote / Onsite / Hybrid)
@@ -233,21 +236,29 @@ export default function HiveTab({ token, onBusyChange }) {
   // Notify AdminPanel whenever any BeeBot is running in the background
   useEffect(() => {
     onBusyChange?.(scouting || writing || checkingReplies);
-  }, [scouting, writing, checkingReplies, onBusyChange]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scouting, writing, checkingReplies]);
 
   const fetchJobs = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/hive", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const json = await res.json();
-      if (res.ok) {
+      const [activeRes, trashRes] = await Promise.all([
+        fetch("/api/hive", { headers: { Authorization: `Bearer ${token}` } }),
+        fetch("/api/hive?trash=1", {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+      ]);
+      const json = await activeRes.json();
+      const trashJson = await trashRes.json();
+      if (activeRes.ok) {
         const list = json.jobs || [];
         setJobs(list);
         if (!selectedJobId && list.length > 0) {
           setSelectedJobId(list[0].id);
         }
+      }
+      if (trashRes.ok) {
+        setTrashedJobs(trashJson.jobs || []);
       }
     } finally {
       setLoading(false);
@@ -256,6 +267,7 @@ export default function HiveTab({ token, onBusyChange }) {
 
   useEffect(() => {
     fetchJobs();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
   const handleLaunchScout = async (e) => {
@@ -451,19 +463,64 @@ export default function HiveTab({ token, onBusyChange }) {
     }
   };
 
-  const handleDeleteJob = async (id) => {
-    await fetch("/api/hive", {
-      method: "DELETE",
+  const handleDeleteJob = async (job, permanent = false) => {
+    if (permanent) {
+      setTrashedJobs((prev) => prev.filter((j) => j.id !== job.id));
+    } else {
+      setJobs((prev) => prev.filter((j) => j.id !== job.id));
+      setTrashedJobs((prev) => [{ ...job, daysRemaining: 60 }, ...prev]);
+      if (selectedJobId === job.id) setSelectedJobId(null);
+    }
+
+    const res = await fetch(
+      `/api/hive?id=${encodeURIComponent(job.id)}${permanent ? "&permanent=1" : ""}`,
+      {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ id: job.id, permanent }),
+      },
+    );
+
+    if (!res.ok) {
+      await fetchJobs();
+      setStatusBanner(
+        "Could not delete job. Check Supabase deleted_at column.",
+      );
+      return;
+    }
+
+    setStatusBanner(
+      permanent
+        ? `Permanently deleted "${job.title}".`
+        : `Moved "${job.title}" to Recently Deleted (auto-deletes in 60 days).`,
+    );
+  };
+
+  const handleRestoreJob = async (job) => {
+    setTrashedJobs((prev) => prev.filter((j) => j.id !== job.id));
+    setJobs((prev) => [job, ...prev]);
+
+    const res = await fetch("/api/hive", {
+      method: "PATCH",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify({ id }),
+      body: JSON.stringify({ id: job.id, restore: true }),
     });
-    setJobs((prev) => prev.filter((j) => j.id !== id));
-    if (selectedJobId === id) setSelectedJobId(null);
+
+    if (!res.ok) {
+      await fetchJobs();
+      return;
+    }
+
+    setStatusBanner(`Restored "${job.title}" back to The Hive.`);
   };
 
+  const displayedJobs = viewTrash ? trashedJobs : jobs;
   const selectedJob = jobs.find((j) => j.id === selectedJobId) || null;
   const appliedCount = jobs.filter((j) =>
     ["applied", "replied", "interview"].includes(j.status),
@@ -779,40 +836,72 @@ export default function HiveTab({ token, onBusyChange }) {
       {/* MAIN SPLIT WORKSPACE: LEFT = JUDGED JOB FEED, RIGHT = WRITER STUDIO & CHECKER */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <section className="lg:col-span-7 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="font-display text-lg text-text">
-              Scouted & Judged Opportunities
-            </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setViewTrash(false)}
+                className={`rounded-full border px-3.5 py-1 font-mono text-xs transition ${
+                  !viewTrash
+                    ? "bg-text text-bg border-text font-medium"
+                    : "border-line bg-surface text-muted hover:text-text"
+                }`}
+              >
+                Active ({jobs.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewTrash(true)}
+                className={`rounded-full border px-3.5 py-1 font-mono text-xs transition ${
+                  viewTrash
+                    ? "bg-text text-bg border-text font-medium"
+                    : "border-line bg-surface text-muted hover:text-red-400"
+                }`}
+              >
+                Recently Deleted ({trashedJobs.length})
+              </button>
+            </div>
             <span className="font-mono text-[10px] text-faint text-right">
-              Remotive · RemoteOK · Jobicy · Arbeitnow · Himalayas · The Muse ·
-              Working Nomads
+              {viewTrash
+                ? "Auto-purges after 60 days"
+                : "Remotive · RemoteOK · Jobicy · Arbeitnow · Himalayas · The Muse · Working Nomads"}
             </span>
           </div>
+
+          {viewTrash && (
+            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 font-mono text-xs text-amber-200">
+              Deleted jobs stay here for 60 days so you can restore them anytime
+              before permanent removal.
+            </div>
+          )}
 
           {loading ? (
             <div className="rounded-2xl border border-line bg-surface p-8 text-center font-mono text-xs text-muted">
               Loading Hive archive...
             </div>
-          ) : jobs.length === 0 ? (
+          ) : displayedJobs.length === 0 ? (
             <div className="rounded-2xl border border-line bg-surface p-8 text-center space-y-2">
               <p className="font-display text-base text-text">
-                The Hive library is empty
+                {viewTrash
+                  ? "Recently Deleted is empty"
+                  : "The Hive library is empty"}
               </p>
               <p className="font-mono text-xs text-muted">
-                Enter any job title above, pick Remote, Onsite, or All, and
-                click Search All Boards.
+                {viewTrash
+                  ? "Jobs you remove will appear here for 60 days."
+                  : "Enter any job title above, pick Remote, Onsite, or All, and click Search All Boards."}
               </p>
             </div>
           ) : (
             <div className="space-y-3">
-              {jobs.map((job) => {
-                const isSelected = job.id === selectedJobId;
+              {displayedJobs.map((job) => {
+                const isSelected = !viewTrash && job.id === selectedJobId;
                 const isScam = job.verdict === "SCAM";
                 return (
                   <div
                     key={job.id}
-                    onClick={() => setSelectedJobId(job.id)}
-                    className={`cursor-pointer rounded-2xl border p-5 transition-all space-y-3 ${
+                    onClick={() => !viewTrash && setSelectedJobId(job.id)}
+                    className={`${!viewTrash ? "cursor-pointer" : ""} rounded-2xl border p-5 transition-all space-y-3 ${
                       isSelected
                         ? "border-accent bg-surface shadow-md"
                         : "border-line bg-surface/70 hover:border-accent/50"
@@ -824,6 +913,11 @@ export default function HiveTab({ token, onBusyChange }) {
                           <span className="rounded-md border border-line bg-bg px-2 py-0.5 font-mono text-[10px] text-accent">
                             {job.source}
                           </span>
+                          {viewTrash && (
+                            <span className="rounded-md border border-red-500/40 bg-red-500/15 px-2 py-0.5 font-mono text-[10px] text-red-300">
+                              {job.daysRemaining ?? 60} DAYS LEFT
+                            </span>
+                          )}
                           {isScam ? (
                             <span className="inline-flex items-center gap-1 rounded-md border border-red-500/40 bg-red-500/10 px-2 py-0.5 font-mono text-[10px] text-red-400">
                               <ShieldAlert size={11} /> SCAM / SKIP (
@@ -848,16 +942,44 @@ export default function HiveTab({ token, onBusyChange }) {
                         </p>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteJob(job.id);
-                        }}
-                        className="p-1.5 rounded-lg text-faint hover:text-red-400"
-                      >
-                        <Trash2 size={14} />
-                      </button>
+                      {viewTrash ? (
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleRestoreJob(job);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 font-mono text-[11px] text-emerald-300 hover:bg-emerald-500/20"
+                          >
+                            <RotateCcw size={12} />
+                            Restore
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteJob(job, true);
+                            }}
+                            title="Delete Forever"
+                            className="p-1.5 rounded-lg border border-red-500/40 bg-red-500/10 text-red-400 hover:bg-red-500/20"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteJob(job, false);
+                          }}
+                          title="Move to Recently Deleted"
+                          className="p-1.5 rounded-lg text-faint hover:text-red-400"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
                     </div>
 
                     <p className="rounded-xl border border-line bg-bg/90 px-3 py-2 font-mono text-[11px] text-muted">
@@ -871,33 +993,35 @@ export default function HiveTab({ token, onBusyChange }) {
                       </p>
                     )}
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDraftPitch(job);
-                        }}
-                        disabled={writing}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-text text-bg px-3.5 py-1.5 font-mono text-xs font-medium hover:bg-accent transition-colors"
-                      >
-                        <PenTool size={12} />
-                        {job.application_pitch
-                          ? "Regenerate Pitch"
-                          : "Writer Bee: Draft Pitch"}
-                      </button>
+                    {!viewTrash && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDraftPitch(job);
+                          }}
+                          disabled={writing}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-text text-bg px-3.5 py-1.5 font-mono text-xs font-medium hover:bg-accent transition-colors"
+                        >
+                          <PenTool size={12} />
+                          {job.application_pitch
+                            ? "Regenerate Pitch"
+                            : "Writer Bee: Draft Pitch"}
+                        </button>
 
-                      <a
-                        href={job.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1 font-mono text-xs text-accent hover:underline"
-                      >
-                        View Post
-                        <ExternalLink size={12} />
-                      </a>
-                    </div>
+                        <a
+                          href={job.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-1 font-mono text-xs text-accent hover:underline"
+                        >
+                          View Post
+                          <ExternalLink size={12} />
+                        </a>
+                      </div>
+                    )}
                   </div>
                 );
               })}

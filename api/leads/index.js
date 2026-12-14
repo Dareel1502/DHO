@@ -1,4 +1,6 @@
-import { supabase } from "../_supabase.js";
+import { supabase } from "./_supabase.js"; // change to "../_supabase.js" if inside api/leads/index.js
+
+const SIXTY_DAYS_MS = 60 * 24 * 60 * 60 * 1000;
 
 function isAuthorized(req) {
   const auth = req.headers.authorization || "";
@@ -11,37 +13,6 @@ function isAuthorized(req) {
   );
 }
 
-function mapLeadRow(row) {
-  const now = Date.now();
-  const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
-  return {
-    id: row.id,
-    name: row.name,
-    category: row.category,
-    rating: row.rating,
-    reviewsCount: row.reviews_count,
-    website: row.website,
-    phone: row.phone,
-    email: row.email,
-    address: row.address,
-    googleMapsUrl: row.google_maps_url,
-    severity: row.severity,
-    situation: row.situation,
-    draftSubject: row.draft_subject,
-    draftBody: row.draft_body,
-    status: row.status,
-    lastContactedAt: row.last_contacted_at,
-    lastEmailSubject: row.last_email_subject,
-    notes: row.notes,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-    followUpDue:
-      row.status === "contacted" &&
-      row.last_contacted_at &&
-      now - new Date(row.last_contacted_at).getTime() >= sevenDaysMs,
-  };
-}
-
 export default async function handler(req, res) {
   if (!isAuthorized(req)) {
     return res.status(401).json({ error: "Unauthorized" });
@@ -51,42 +22,117 @@ export default async function handler(req, res) {
   }
 
   try {
-    if (req.method === "GET") {
-      const { data, error } = await supabase
-        .from("outreach_leads")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(200);
+    // Auto-purge items deleted more than 60 days ago
+    const cutoffIso = new Date(Date.now() - SIXTY_DAYS_MS).toISOString();
+    await supabase
+      .from("leads")
+      .delete()
+      .not("deleted_at", "is", null)
+      .lt("deleted_at", cutoffIso);
 
+    if (req.method === "GET") {
+      const showTrash = req.query.trash === "1";
+      let query = supabase
+        .from("leads")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (showTrash) {
+        query = query.not("deleted_at", "is", null);
+      } else {
+        query = query.is("deleted_at", null);
+      }
+
+      const { data, error } = await query;
       if (error) throw error;
-      return res.status(200).json({ leads: (data || []).map(mapLeadRow) });
+
+      const now = Date.now();
+      const leads = (data || []).map((row) => {
+        const contactedAt = row.contacted_at
+          ? new Date(row.contacted_at).getTime()
+          : null;
+        const followUpDue =
+          row.status === "contacted" &&
+          contactedAt &&
+          now - contactedAt >= 7 * 24 * 60 * 60 * 1000;
+
+        const deletedAtMs = row.deleted_at
+          ? new Date(row.deleted_at).getTime()
+          : null;
+        const daysRemaining = deletedAtMs
+          ? Math.max(
+              0,
+              Math.ceil(
+                (deletedAtMs + SIXTY_DAYS_MS - now) / (24 * 60 * 60 * 1000),
+              ),
+            )
+          : null;
+
+        return {
+          id: row.id,
+          name: row.name,
+          category: row.category,
+          phone: row.phone,
+          email: row.email,
+          website: row.website,
+          rating: row.rating,
+          reviewsCount: row.reviews_count ?? 0,
+          severity: row.severity,
+          situation: row.situation,
+          status: row.status,
+          draftSubject: row.draft_subject,
+          draftBody: row.draft_body,
+          followUpDue,
+          deletedAt: row.deleted_at,
+          daysRemaining,
+          createdAt: row.created_at,
+        };
+      });
+
+      return res.status(200).json({ leads });
     }
 
     if (req.method === "PATCH") {
-      const { id, status, draftSubject, draftBody, notes } = req.body || {};
+      const { id, status, restore } = req.body || {};
+      if (!id) return res.status(400).json({ error: "Missing lead id" });
+
       const updates = { updated_at: new Date().toISOString() };
-      if (status !== undefined) updates.status = status;
-      if (draftSubject !== undefined) updates.draft_subject = draftSubject;
-      if (draftBody !== undefined) updates.draft_body = draftBody;
-      if (notes !== undefined) updates.notes = notes;
+      if (restore) {
+        updates.deleted_at = null;
+      }
+      if (status) {
+        updates.status = status;
+      }
 
       const { error } = await supabase
-        .from("outreach_leads")
+        .from("leads")
         .update(updates)
         .eq("id", id);
-
       if (error) throw error;
+
       return res.status(200).json({ ok: true });
     }
 
     if (req.method === "DELETE") {
-      const { id } = req.body || {};
-      const { error } = await supabase
-        .from("outreach_leads")
-        .delete()
-        .eq("id", id);
+      const id = req.query?.id || req.body?.id;
+      const permanent =
+        req.query?.permanent === "1" || req.body?.permanent === true;
+      if (!id) return res.status(400).json({ error: "Missing lead id" });
 
-      if (error) throw error;
+      if (permanent) {
+        const { error } = await supabase.from("leads").delete().eq("id", id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase
+          .from("leads")
+          .update({
+            deleted_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", id);
+        if (error) throw error;
+      }
+
       return res.status(200).json({ ok: true });
     }
 
