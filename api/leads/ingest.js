@@ -13,6 +13,10 @@ const IGNORED_DOMAINS = [
   "schema.org",
   "facebook.com",
   "instagram.com",
+  "twitter.com",
+  "x.com",
+  "linkedin.com",
+  "youtube.com",
 ];
 
 function pickBestEmail(candidates = []) {
@@ -28,8 +32,10 @@ function pickBestEmail(candidates = []) {
     if (
       clean.endsWith(".png") ||
       clean.endsWith(".jpg") ||
+      clean.endsWith(".jpeg") ||
       clean.endsWith(".webp") ||
       clean.endsWith(".svg") ||
+      clean.endsWith(".gif") ||
       IGNORED_DOMAINS.some((bad) => domain.includes(bad))
     ) {
       continue;
@@ -39,26 +45,53 @@ function pickBestEmail(candidates = []) {
   return "";
 }
 
-// Fast 3-second fallback email extractor if Apify didn't capture one
+async function fetchEmailsFromUrl(targetUrl) {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    const res = await fetch(targetUrl, {
+      signal: controller.signal,
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0 Safari/537.36",
+      },
+    });
+    clearTimeout(timer);
+    if (!res.ok) return [];
+
+    const rawHtml = (await res.text()).slice(0, 160000);
+    // Normalize common obfuscations like info [at] domain.com
+    const normalizedText = rawHtml
+      .replace(/\s*\[at\]\s*|\s*\(at\)\s*/gi, "@")
+      .replace(/\s*\[dot\]\s*|\s*\(dot\)\s*/gi, ".");
+
+    return normalizedText.match(EMAIL_REGEX) || [];
+  } catch {
+    return [];
+  }
+}
+
+// Parallel multi-page email extractor (exact URL + root domain + /contact + /contact-us)
 async function scrapeWebsiteEmail(websiteUrl) {
   if (!websiteUrl) return "";
   try {
     const normalized = websiteUrl.startsWith("http")
       ? websiteUrl
       : `https://${websiteUrl}`;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3200);
+    const parsed = new URL(normalized);
+    const origin = parsed.origin;
 
-    const res = await fetch(normalized, {
-      signal: controller.signal,
-      headers: { "User-Agent": "Mozilla/5.0 (compatible; LeadAuditBot/1.0)" },
-    });
-    clearTimeout(timer);
+    const urlsToCheck = Array.from(
+      new Set([
+        normalized,
+        origin,
+        `${origin}/contact`,
+        `${origin}/contact-us`,
+      ]),
+    );
 
-    if (!res.ok) return "";
-    const html = (await res.text()).slice(0, 120000);
-    const matches = html.match(EMAIL_REGEX) || [];
-    return pickBestEmail(matches);
+    const results = await Promise.all(urlsToCheck.map(fetchEmailsFromUrl));
+    return pickBestEmail(results.flat());
   } catch {
     return "";
   }
@@ -174,15 +207,18 @@ export default async function handler(req, res) {
         "Local Business"
       ).trim();
 
-      // 1) Extract email from Apify's scrapeContacts output
+      // 1) Extract email from all possible Apify scrapeContacts fields
       const apifyEmails = [
         ...(Array.isArray(item.emails) ? item.emails : []),
+        ...(Array.isArray(item.contactDetails?.emails)
+          ? item.contactDetails.emails
+          : []),
         item.email,
         item.contactEmail,
       ];
       let email = pickBestEmail(apifyEmails);
 
-      // 2) Fallback: fetch homepage HTML to extract public email if Apify missed it
+      // 2) Parallel fallback: crawl exact page, homepage, /contact & /contact-us
       if (!email && website) {
         email = await scrapeWebsiteEmail(website);
       }
