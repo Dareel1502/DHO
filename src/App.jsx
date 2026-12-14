@@ -18,14 +18,24 @@ import PortfolioBot from "./components/PortfolioBot";
 import AdminPanel from "./components/AdminPanel";
 import { trackEvent } from "./utils/tracker";
 
+function isAdminUrl() {
+  const path = window.location.pathname.replace(/\/+$/, "");
+  return path === "/admin" || window.location.hash === "#admin";
+}
+
 export default function App() {
-  const [adminMode, setAdminMode] = useState(
-    () => window.location.hash === "#admin",
-  );
+  const [adminMode, setAdminMode] = useState(() => isAdminUrl());
+
+  // Listen for browser Back/Forward navigation between "/" and "/admin"
+  useEffect(() => {
+    const handlePopState = () => setAdminMode(isAdminUrl());
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
 
   // Log unique visitor session once & track outbound link clicks
   useEffect(() => {
-    if (window.location.hash === "#admin") return;
+    if (isAdminUrl()) return;
 
     if (!sessionStorage.getItem("portfolio_visited")) {
       sessionStorage.setItem("portfolio_visited", "1");
@@ -54,13 +64,8 @@ export default function App() {
     return () => document.removeEventListener("click", handleGlobalClick);
   }, []);
 
-  const openAdmin = () => {
-    window.history.replaceState(null, "", "#admin");
-    setAdminMode(true);
-  };
-
   const closeAdmin = () => {
-    window.history.replaceState(null, "", window.location.pathname);
+    window.history.pushState(null, "", "/");
     setAdminMode(false);
   };
 
@@ -71,7 +76,7 @@ export default function App() {
   return (
     <ContactModalProvider>
       <div className="min-h-svh selection:bg-accent selection:text-bg">
-        <Nav onOpenAdmin={openAdmin} />
+        <Nav />
         <div className="md:pl-16">
           <main>
             <Hero />

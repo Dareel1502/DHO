@@ -9,7 +9,6 @@ import {
   Award,
   MessageSquareQuote,
   Mail,
-  ShieldCheck,
 } from "lucide-react";
 import { profile } from "../content";
 
@@ -28,7 +27,7 @@ const links = [
   { href: "#contact", label: "Contact", index: "07", icon: Mail },
 ];
 
-export default function Nav({ onOpenAdmin }) {
+export default function Nav() {
   const [expanded, setExpanded] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -90,26 +89,6 @@ export default function Nav({ onOpenAdmin }) {
             );
           })}
         </ul>
-
-        {/* Bottom Admin Button */}
-        <div className="p-2 border-t border-line">
-          <button
-            type="button"
-            onClick={onOpenAdmin}
-            className={`w-full flex items-center rounded-lg text-faint hover:text-accent hover:bg-surface transition-colors py-2.5 ${
-              expanded ? "gap-3 px-3" : "justify-center px-0"
-            }`}
-          >
-            <ShieldCheck size={18} className="shrink-0" />
-            <span
-              className={`font-mono text-xs whitespace-nowrap overflow-hidden transition-all duration-300 ${
-                expanded ? "max-w-[9rem] opacity-100" : "max-w-0 opacity-0"
-              }`}
-            >
-              Admin
-            </span>
-          </button>
-        </div>
       </aside>
 
       {/* Mobile: top bar with dropdown menu */}
@@ -155,19 +134,6 @@ export default function Nav({ onOpenAdmin }) {
                 </li>
               );
             })}
-            <li className="pt-2 mt-2 border-t border-line">
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileOpen(false);
-                  onOpenAdmin();
-                }}
-                className="w-full flex items-center gap-3 py-2.5 text-faint hover:text-accent transition-colors"
-              >
-                <ShieldCheck size={18} />
-                <span className="font-mono text-xs">Admin</span>
-              </button>
-            </li>
           </ul>
         )}
       </header>
