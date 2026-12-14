@@ -6,6 +6,11 @@ import {
   HelpCircle,
   Send,
   Loader2,
+  MapPin,
+  RotateCcw,
+  Layers,
+  Check,
+  Copy,
 } from "lucide-react";
 import { useContactModal } from "../context/ContactModalContext";
 import {
@@ -15,45 +20,48 @@ import {
   buildContextualPrompt,
 } from "../data/botKnowledge";
 
-const BOT_SIZE = 40;
-const GRAVITY = 0.5;
-const BOUNCE = 0.36;
-const FRICTION = 0.86;
+const BOT_SIZE = 42;
+const GREETED_KEY = "daryl_bot_greeted_v2";
+const DOCKED_KEY = "daryl_bot_docked_v2";
 
 export default function PortfolioBot() {
   const { open: openContactModal } = useContactModal();
 
-  // Starts camouflaged ("sleep") on the Hero role pill for 2 seconds before waking up
-  const [pose, setPose] = useState("sleep"); // sleep | wake | idle | walk | jump | climb | drag | fall | dizzy | explain
+  // Poses: sleep | wake | idle | glide | explain | drag | nod
+  const [pose, setPose] = useState("sleep");
   const [facing, setFacing] = useState(1);
-  const [walkStep, setWalkStep] = useState(0);
   const [eyeOffset, setEyeOffset] = useState({ x: 0, y: 0 });
   const [tip, setTip] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [currentSection, setCurrentSection] = useState("top");
-  const [focusedLabel, setFocusedLabel] = useState("");
-  const [bubbleAlignRight, setBubbleAlignRight] = useState(false);
+  const [focusedCardTitle, setFocusedCardTitle] = useState("");
+  const [hasDwellInsight, setHasDwellInsight] = useState(false);
+  const [bubbleAlignRight, setBubbleAlignRight] = useState(true);
   const [bubbleBelow, setBubbleBelow] = useState(false);
+  const [copiedBrief, setCopiedBrief] = useState(false);
 
-  // Custom AI question state (wired to /api/chat)
+  // Anti-annoyance session memory
+  const [minimalDock, setMinimalDock] = useState(
+    () => sessionStorage.getItem(DOCKED_KEY) === "1",
+  );
+  const dismissCountRef = useRef(0);
+
+  // Multi-turn AI conversation state
   const [customInput, setCustomInput] = useState("");
+  const [lastUserPrompt, setLastUserPrompt] = useState("");
   const [askingAi, setAskingAi] = useState(false);
   const [aiError, setAiError] = useState("");
+  const [chatHistory, setChatHistory] = useState([]);
 
-  // Physics & interaction refs
+  // Smooth interpolation refs
   const botRef = useRef(null);
-  const physRef = useRef({
+  const inputRef = useRef(null);
+  const posRef = useRef({
     x: 110,
     y: 120,
-    vx: 0,
-    vy: 0,
-    grounded: true,
-    platform: null,
-    walkTargetX: null,
-    climbTargetY: null,
-    climbSideX: null,
-    tilt: 0,
-    wasThrown: false,
+    targetX: 110,
+    targetY: 120,
+    pinnedByUser: false,
   });
 
   const dragRef = useRef({
@@ -63,156 +71,128 @@ export default function PortfolioBot() {
     startY: 0,
     offsetX: 0,
     offsetY: 0,
-    history: [],
   });
 
   const poseRef = useRef("sleep");
   poseRef.current = pose;
-
-  const mouseFollowTimerRef = useRef(null);
-  const lastMousePosRef = useRef({ x: 200, y: 200 });
-  const lastScrollYRef = useRef(
-    typeof window !== "undefined" ? window.scrollY : 0,
-  );
-  const scrollUpAccumRef = useRef(0);
-  const stepCounterRef = useRef(0);
   const autoCloseTimerRef = useRef(null);
+  const dwellTimerRef = useRef(null);
 
   const getBounds = useCallback(() => {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const minX = vw >= 768 ? 76 : 12;
-    const maxX = vw - BOT_SIZE - 16;
-    const floorY = vh - BOT_SIZE - 14;
-    return { vw, vh, minX, maxX, floorY };
+    const minX = vw >= 768 ? 84 : 14;
+    const maxX = vw - BOT_SIZE - 20;
+    const minY = 76;
+    const maxY = vh - BOT_SIZE - 24;
+    return { vw, vh, minX, maxX, minY, maxY };
   }, []);
 
-  const getTextRects = useCallback(() => {
+  // Strict exclusion boxes so the bot NEVER sits inside cards or covers text
+  const getForbiddenRects = useCallback(() => {
     const vh = window.innerHeight;
     const nodes = Array.from(
       document.querySelectorAll(
-        "main h1, main h2, main h3, main p, main blockquote, main figcaption",
+        "main .rounded-2xl, main article, main h1, main h2, main h3, main p, main form, main ul",
       ),
     );
     const rects = [];
     for (const el of nodes) {
       const r = el.getBoundingClientRect();
-      if (r.width < 20 || r.height < 10) continue;
-      if (r.bottom < 0 || r.top > vh) continue;
-      rects.push(r);
+      if (r.width < 24 || r.height < 14) continue;
+      if (r.bottom < 40 || r.top > vh - 20) continue;
+      rects.push({
+        left: r.left - 8,
+        right: r.right + 8,
+        top: r.top - 8,
+        bottom: r.bottom + 8,
+      });
     }
     return rects;
   }, []);
 
-  const getSafePlatforms = useCallback(() => {
-    const { minX, maxX, vh, vw } = getBounds();
-    const textRects = getTextRects();
+  const resolveSafePosition = useCallback(
+    (rawX, rawY) => {
+      const { minX, maxX, minY, maxY, vw } = getBounds();
+      let x = Math.min(Math.max(minX, rawX), maxX);
+      let y = Math.min(Math.max(minY, rawY), maxY);
 
-    const surfaceNodes = Array.from(
-      document.querySelectorAll(
-        "main h1, main h2, main h3, main p, main .rounded-2xl, main .border-t.border-b",
-      ),
-    );
+      const forbidden = getForbiddenRects();
 
-    const platforms = [];
-    for (const el of surfaceNodes) {
-      const r = el.getBoundingClientRect();
-      if (r.width < 55 || r.height < 14) continue;
-      if (r.top < 72 || r.top > vh - 85) continue;
-      if (r.right > vw - 110 && r.top > vh - 140) continue;
+      for (let pass = 0; pass < 2; pass++) {
+        for (const box of forbidden) {
+          const overlapsX = x + BOT_SIZE > box.left && x < box.right;
+          const overlapsY = y + BOT_SIZE > box.top && y < box.bottom;
 
-      const left = Math.max(minX, r.left + 4);
-      const right = Math.min(maxX, r.right - BOT_SIZE - 4);
-      if (right <= left + 12) continue;
+          if (overlapsX && overlapsY) {
+            const aboveY = box.top - BOT_SIZE - 4;
+            const rightMarginX = box.right + 6;
+            const leftMarginX = box.left - BOT_SIZE - 6;
 
-      const standY = r.top - BOT_SIZE;
-      const hitsTextAbove = textRects.some((t) => {
-        if (Math.abs(t.top - r.top) < 3 && Math.abs(t.bottom - r.bottom) < 3) {
-          return false;
-        }
-        return (
-          t.bottom > standY + 2 &&
-          t.top < r.top - 2 &&
-          t.right > left &&
-          t.left < right + BOT_SIZE
-        );
-      });
-
-      if (!hitsTextAbove) {
-        platforms.push({ left, right, top: r.top, bottom: r.bottom });
-      }
-    }
-    return platforms;
-  }, [getBounds, getTextRects]);
-
-  const resolveTextOverlap = useCallback(
-    (p) => {
-      const { minX, maxX, floorY } = getBounds();
-      const textRects = getTextRects();
-
-      for (const t of textRects) {
-        const overlapX = p.x + BOT_SIZE > t.left - 3 && p.x < t.right + 3;
-        const overlapY = p.y + BOT_SIZE > t.top + 3 && p.y < t.bottom - 3;
-
-        if (overlapX && overlapY) {
-          const topStandY = t.top - BOT_SIZE;
-          const blockedAbove = textRects.some(
-            (other) =>
-              other !== t &&
-              other.bottom > topStandY + 2 &&
-              other.top < t.top - 2 &&
-              other.right > p.x &&
-              other.left < p.x + BOT_SIZE,
-          );
-
-          if (topStandY >= 64 && !blockedAbove) {
-            p.y = topStandY;
-            p.vy = 0;
-            p.grounded = true;
-            p.platform = {
-              left: Math.max(minX, t.left + 4),
-              right: Math.min(maxX, t.right - BOT_SIZE - 4),
-              top: t.top,
-              bottom: t.bottom,
-            };
-          } else {
-            const leftMarginX = t.left - BOT_SIZE - 8;
-            const rightMarginX = t.right + 8;
-            if (leftMarginX >= minX) {
-              p.x = leftMarginX;
+            if (aboveY >= minY) {
+              y = aboveY;
             } else if (rightMarginX <= maxX) {
-              p.x = rightMarginX;
+              x = rightMarginX;
+            } else if (leftMarginX >= minX) {
+              x = leftMarginX;
             } else {
-              p.y = Math.min(floorY, t.bottom + 4);
+              x = Math.min(maxX, vw - BOT_SIZE - 22);
+              y = maxY;
             }
           }
         }
       }
+
+      return {
+        x: Math.min(Math.max(minX, x), maxX),
+        y: Math.min(Math.max(minY, y), maxY),
+      };
     },
-    [getBounds, getTextRects],
+    [getBounds, getForbiddenRects],
   );
 
+  const computeSectionPerch = useCallback(() => {
+    const { maxX, maxY, minY } = getBounds();
+    if (minimalDock) {
+      return { x: maxX - 6, y: maxY - 6 };
+    }
+
+    const activeSec = document.querySelector(
+      `main section[id="${currentSection}"]`,
+    );
+    if (activeSec) {
+      const heading = activeSec.querySelector("h2, h1");
+      if (heading) {
+        const hr = heading.getBoundingClientRect();
+        if (hr.top >= minY + 20 && hr.top <= maxY - 40) {
+          return resolveSafePosition(hr.right + 16, hr.top - 6);
+        }
+      }
+    }
+
+    return resolveSafePosition(maxX - 8, maxY - 12);
+  }, [currentSection, getBounds, minimalDock, resolveSafePosition]);
+
   const updateBubblePosition = useCallback(() => {
-    const p = physRef.current;
-    setBubbleAlignRight(p.x > window.innerWidth - 320);
-    setBubbleBelow(p.y < 210);
+    const p = posRef.current;
+    setBubbleAlignRight(p.x > window.innerWidth * 0.52);
+    setBubbleBelow(p.y < 250);
   }, []);
 
-  const showTimedBubble = useCallback(
+  const showBubble = useCallback(
     (nextTip, durationMs = 0, nextPose = "explain") => {
       if (autoCloseTimerRef.current) clearTimeout(autoCloseTimerRef.current);
       updateBubblePosition();
       setTip(nextTip);
       setMenuOpen(false);
+      setHasDwellInsight(false);
       setPose(nextPose);
 
       if (durationMs > 0) {
         autoCloseTimerRef.current = setTimeout(() => {
           setTip(null);
           setPose((prev) =>
-            prev === "dizzy" || prev === "wake" || prev === "explain"
-              ? "idle"
-              : prev,
+            prev === "wake" || prev === "explain" ? "idle" : prev,
           );
         }, durationMs);
       }
@@ -220,132 +200,361 @@ export default function PortfolioBot() {
     [updateBubblePosition],
   );
 
-  // Trigger dizzy reaction when landing after being thrown
-  const triggerDizzyLanding = useCallback(() => {
-    const p = physRef.current;
-    p.wasThrown = false;
-    p.walkTargetX = null;
-    p.tilt = 0;
-    showTimedBubble(
-      {
-        title: "Ouch! :(",
-        text: "Whoa, that was a hard landing! Give me a second to stop spinning...",
-        isStatusOnly: true,
-      },
-      2600,
-      "dizzy",
-    );
-  }, [showTimedBubble]);
+  const handleCloseBubble = useCallback(() => {
+    if (autoCloseTimerRef.current) clearTimeout(autoCloseTimerRef.current);
+    setTip(null);
+    setMenuOpen(false);
+    setAiError("");
+    setPose("idle");
 
-  const jumpToward = useCallback(
-    (targetX, targetY, platform = null) => {
-      const p = physRef.current;
-      const { minX, maxX } = getBounds();
-      const clampedX = Math.min(Math.max(minX, targetX), maxX);
-      const dx = clampedX - p.x;
-      const dy = targetY - p.y;
+    dismissCountRef.current += 1;
+    if (dismissCountRef.current >= 2 && !minimalDock) {
+      setMinimalDock(true);
+      sessionStorage.setItem(DOCKED_KEY, "1");
+      const { maxX, maxY } = getBounds();
+      posRef.current.targetX = maxX - 6;
+      posRef.current.targetY = maxY - 6;
+    }
+  }, [getBounds, minimalDock]);
 
-      const flightFrames = Math.min(Math.max(Math.abs(dx) / 5.2, 18), 34);
-      p.vx = dx / flightFrames;
-      p.vy = dy / flightFrames - 0.5 * GRAVITY * flightFrames;
-      p.vy = Math.max(p.vy, -13);
-      p.grounded = false;
-      p.wasThrown = false;
-      p.platform = platform;
-      p.walkTargetX = null;
-      p.climbTargetY = null;
-      setFacing(dx >= 0 ? 1 : -1);
-      setPose("jump");
-    },
-    [getBounds],
-  );
-
-  // Place bot camouflaged on the top-left of the Hero role pill, then wake up after 2s
+  // Initial spawn + One-Greeting-Per-Session rule
   useEffect(() => {
-    const p = physRef.current;
-    const { minX, maxX, floorY } = getBounds();
-    const spawnBadge = document.querySelector("[data-bot-spawn]");
+    const { minX, maxX, maxY } = getBounds();
+    const alreadyGreeted = sessionStorage.getItem(GREETED_KEY) === "1";
+    const isDocked = sessionStorage.getItem(DOCKED_KEY) === "1";
 
-    if (spawnBadge) {
-      const r = spawnBadge.getBoundingClientRect();
-      p.x = Math.min(Math.max(minX, r.left + 6), maxX);
-      p.y = r.top - BOT_SIZE + 6;
-      p.platform = {
-        left: Math.max(minX, r.left + 4),
-        right: Math.min(maxX, r.right - BOT_SIZE - 4),
-        top: r.top + 6,
-        bottom: r.bottom,
-      };
-    } else {
-      const platforms = getSafePlatforms();
-      if (platforms.length > 0) {
-        const heroPlat = platforms[0];
-        p.x = Math.min(Math.max(minX, heroPlat.left + 16), maxX);
-        p.y = heroPlat.top - BOT_SIZE;
-        p.platform = heroPlat;
+    let startX = maxX - 10;
+    let startY = maxY - 10;
+
+    if (!isDocked) {
+      const spawnBadge = document.querySelector("[data-bot-spawn]");
+      if (spawnBadge) {
+        const r = spawnBadge.getBoundingClientRect();
+        startX = Math.min(Math.max(minX, r.left + 8), maxX);
+        startY = Math.max(68, r.top - BOT_SIZE - 4);
       } else {
-        p.x = Math.min(
-          maxX - 32,
-          Math.max(minX + 24, window.innerWidth * 0.72),
-        );
-        p.y = Math.min(floorY, 130);
-        p.platform = null;
+        startY = 124;
       }
     }
 
-    p.vx = 0;
-    p.vy = 0;
-    p.tilt = 0;
-    p.grounded = true;
-    p.wasThrown = false;
+    posRef.current = {
+      x: startX,
+      y: startY,
+      targetX: startX,
+      targetY: startY,
+      pinnedByUser: false,
+    };
 
     if (botRef.current) {
-      botRef.current.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) rotate(0deg)`;
+      botRef.current.style.transform = `translate3d(${startX.toFixed(1)}px, ${startY.toFixed(1)}px, 0)`;
     }
 
-    // After 2 seconds of camouflaging on the role pill, wake up and greet the visitor!
+    if (alreadyGreeted || isDocked) {
+      setPose("idle");
+      return;
+    }
+
     const wakeTimer = setTimeout(() => {
       if (dragRef.current.active) return;
-      showTimedBubble(
+      sessionStorage.setItem(GREETED_KEY, "1");
+      const hr = new Date().getHours();
+      const timeNote =
+        hr >= 22 || hr < 5
+          ? "Burning the midnight oil? "
+          : "Exploring Daryl's builds? ";
+      showBubble(
         {
-          title: "Hey there! 👋",
-          text: "Welcome to Daryl's portfolio! I was blending in—click me anytime if you have questions.",
+          title: "Co-Pilot Ready · Press ? Anytime",
+          text: `${timeNote}I quietly watch which section you're viewing—click me for architecture breakdowns or to scope a project.`,
           isStatusOnly: true,
         },
-        4500,
+        3800,
         "wake",
       );
-    }, 2000);
+    }, 1800);
 
     return () => {
       clearTimeout(wakeTimer);
       if (autoCloseTimerRef.current) clearTimeout(autoCloseTimerRef.current);
     };
-  }, [getBounds, getSafePlatforms, showTimedBubble]);
+  }, [getBounds, showBubble]);
 
-  // Send custom visitor question to existing /api/chat endpoint
-  async function handleAskAi(e) {
-    e?.preventDefault();
-    const trimmed = customInput.trim();
+  // Keyboard shortcut: Press "?" anywhere outside an input to summon the co-pilot
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      const tag = document.activeElement?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select") return;
+      if (e.key === "?") {
+        e.preventDefault();
+        if (autoCloseTimerRef.current) clearTimeout(autoCloseTimerRef.current);
+        setTip(null);
+        setHasDwellInsight(false);
+        updateBubblePosition();
+        setMenuOpen(true);
+        setPose("idle");
+        setTimeout(() => inputRef.current?.focus(), 60);
+      } else if (e.key === "Escape" && (menuOpen || tip)) {
+        handleCloseBubble();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [handleCloseBubble, menuOpen, tip, updateBubblePosition]);
+
+  // Smooth 60fps glide interpolation
+  useEffect(() => {
+    let rafId;
+    const tick = () => {
+      const p = posRef.current;
+      const d = dragRef.current;
+
+      if (!d.active && poseRef.current !== "sleep") {
+        const dx = p.targetX - p.x;
+        const dy = p.targetY - p.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist > 0.6) {
+          p.x += dx * 0.085;
+          p.y += dy * 0.085;
+          if (Math.abs(dx) > 1.5) {
+            setFacing(dx > 0 ? 1 : -1);
+          }
+          if (
+            poseRef.current !== "explain" &&
+            poseRef.current !== "wake" &&
+            poseRef.current !== "nod" &&
+            !menuOpen
+          ) {
+            setPose("glide");
+          }
+        } else {
+          p.x = p.targetX;
+          p.y = p.targetY;
+          if (poseRef.current === "glide") {
+            setPose(tip ? "explain" : "idle");
+          }
+        }
+      }
+
+      if (botRef.current) {
+        botRef.current.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0)`;
+      }
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [menuOpen, tip]);
+
+  // Auto-dismiss status greeting on scroll + update section perch
+  useEffect(() => {
+    const handleScroll = () => {
+      const sections = Array.from(
+        document.querySelectorAll("main section[id]"),
+      );
+      const mid = window.innerHeight * 0.42;
+      let activeId = "top";
+
+      for (const sec of sections) {
+        const rect = sec.getBoundingClientRect();
+        if (rect.top <= mid && rect.bottom >= mid * 0.4) {
+          activeId = sec.id;
+        }
+      }
+      setCurrentSection(activeId);
+
+      if (dragRef.current.active) return;
+
+      // Immediately close transient wake greeting when user scrolls
+      if (tip?.isStatusOnly) {
+        if (autoCloseTimerRef.current) clearTimeout(autoCloseTimerRef.current);
+        setTip(null);
+        setPose("idle");
+      }
+
+      if (poseRef.current === "sleep") {
+        setPose("idle");
+      }
+
+      if (!posRef.current.pinnedByUser && !menuOpen && !tip) {
+        const safe = computeSectionPerch();
+        posRef.current.targetX = safe.x;
+        posRef.current.targetY = safe.y;
+      } else {
+        const safeCurrent = resolveSafePosition(
+          posRef.current.targetX,
+          posRef.current.targetY,
+        );
+        posRef.current.targetX = safeCurrent.x;
+        posRef.current.targetY = safeCurrent.y;
+      }
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    window.addEventListener("resize", handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      window.removeEventListener("resize", handleScroll);
+    };
+  }, [computeSectionPerch, menuOpen, resolveSafePosition, tip]);
+
+  // Dwell-Time Curiosity: If visitor pauses on a card for 3.5s, perch outside & show subtle "i" badge
+  useEffect(() => {
+    const handleMouseOver = (e) => {
+      const cardEl = e.target.closest(
+        "main .rounded-2xl, main li.rounded-full",
+      );
+      if (!cardEl) {
+        clearTimeout(dwellTimerRef.current);
+        return;
+      }
+
+      const elementTip = getTipForElement(cardEl);
+      if (elementTip?.title && elementTip.title !== focusedCardTitle) {
+        setFocusedCardTitle(elementTip.title);
+        setHasDwellInsight(false);
+        clearTimeout(dwellTimerRef.current);
+
+        dwellTimerRef.current = setTimeout(() => {
+          if (minimalDock || menuOpen || tip || dragRef.current.active) return;
+          setHasDwellInsight(true);
+          if (!posRef.current.pinnedByUser) {
+            const r = cardEl.getBoundingClientRect();
+            const safePerch = resolveSafePosition(
+              r.right - BOT_SIZE - 12,
+              r.top - BOT_SIZE - 6,
+            );
+            posRef.current.targetX = safePerch.x;
+            posRef.current.targetY = safePerch.y;
+          }
+        }, 3500);
+      }
+    };
+
+    // Subtle nod reaction when visitor copies email or clicks contact links
+    const handleCopy = () => {
+      setPose("nod");
+      setTimeout(() => {
+        setPose((p) => (p === "nod" ? "idle" : p));
+      }, 1200);
+    };
+
+    document.addEventListener("mouseover", handleMouseOver, { passive: true });
+    document.addEventListener("copy", handleCopy);
+    return () => {
+      document.removeEventListener("mouseover", handleMouseOver);
+      document.removeEventListener("copy", handleCopy);
+      clearTimeout(dwellTimerRef.current);
+    };
+  }, [focusedCardTitle, menuOpen, minimalDock, resolveSafePosition, tip]);
+
+  // Eye tracking & drag handlers
+  useEffect(() => {
+    const handlePointerMove = (e) => {
+      const p = posRef.current;
+      const cx = p.x + BOT_SIZE / 2;
+      const cy = p.y + BOT_SIZE / 2;
+      const angle = Math.atan2(e.clientY - cy, e.clientX - cx);
+      setEyeOffset({
+        x: Math.cos(angle) * 2.2,
+        y: Math.sin(angle) * 1.6,
+      });
+
+      const d = dragRef.current;
+      if (!d.active) return;
+
+      if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) > 5) {
+        d.moved = true;
+      }
+
+      const { minX, maxX, minY, maxY } = getBounds();
+      const nextX = Math.min(Math.max(minX, e.clientX - d.offsetX), maxX);
+      const nextY = Math.min(Math.max(minY, e.clientY - d.offsetY), maxY);
+
+      p.x = nextX;
+      p.y = nextY;
+      p.targetX = nextX;
+      p.targetY = nextY;
+    };
+
+    const handlePointerUp = () => {
+      const d = dragRef.current;
+      if (!d.active) return;
+      d.active = false;
+
+      if (!d.moved) {
+        setAiError("");
+        setHasDwellInsight(false);
+        updateBubblePosition();
+        setMenuOpen(true);
+        setPose("idle");
+        return;
+      }
+
+      const safeDrop = resolveSafePosition(posRef.current.x, posRef.current.y);
+      posRef.current.targetX = safeDrop.x;
+      posRef.current.targetY = safeDrop.y;
+      posRef.current.pinnedByUser = true;
+      setPose("idle");
+    };
+
+    window.addEventListener("pointermove", handlePointerMove, {
+      passive: true,
+    });
+    window.addEventListener("pointerup", handlePointerUp);
+    window.addEventListener("pointercancel", handlePointerUp);
+    return () => {
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", handlePointerUp);
+    };
+  }, [getBounds, resolveSafePosition, updateBubblePosition]);
+
+  const handlePointerDown = (e) => {
+    if (e.target.closest("[data-bot-bubble]")) return;
+    e.preventDefault();
+    if (autoCloseTimerRef.current) clearTimeout(autoCloseTimerRef.current);
+
+    setTip(null);
+    setMenuOpen(false);
+    setAiError("");
+
+    const p = posRef.current;
+    dragRef.current = {
+      active: true,
+      moved: false,
+      startX: e.clientX,
+      startY: e.clientY,
+      offsetX: e.clientX - p.x,
+      offsetY: e.clientY - p.y,
+    };
+    setPose("drag");
+  };
+
+  async function handleAskAi(questionText, isScopeBrief = false) {
+    const trimmed = (questionText || customInput).trim();
     if (!trimmed || askingAi) return;
 
     setAskingAi(true);
     setAiError("");
+    setLastUserPrompt(trimmed);
     setCustomInput("");
 
     try {
-      const contextualContent = buildContextualPrompt(
-        trimmed,
-        currentSection,
-        focusedLabel,
-      );
+      const promptPayload = isScopeBrief
+        ? `A prospective client/recruiter shared this project idea: "${trimmed}". Give a crisp 3-bullet Project Fit & Stack Recommendation (1. Recommended Stack from Daryl's GHL/AI/Web skills, 2. Key Automation Flow, 3. Why Daryl is a strong fit). Keep it under 90 words and do not use em dashes.`
+        : buildContextualPrompt(trimmed, currentSection, focusedCardTitle);
+
+      const nextMessages = [
+        ...chatHistory.slice(-4),
+        { role: "user", content: promptPayload },
+      ];
 
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          messages: [{ role: "user", content: contextualContent }],
-        }),
+        body: JSON.stringify({ messages: nextMessages }),
       });
 
       const raw = await res.text();
@@ -366,11 +575,17 @@ export default function PortfolioBot() {
         data.reply || "Let me know if you'd like to connect with Daryl!";
       const looksLikeRejection = replyText.toLowerCase().includes("not a fit");
 
-      showTimedBubble(
+      setChatHistory([
+        ...nextMessages,
+        { role: "assistant", content: replyText },
+      ]);
+
+      showBubble(
         {
           title: trimmed.length > 34 ? `${trimmed.slice(0, 34)}…` : trimmed,
           text: replyText,
           showContactCta: !looksLikeRejection,
+          briefText: `Project Inquiry: ${trimmed}\n\nAI Stack Summary:\n${replyText}`,
         },
         0,
         "explain",
@@ -382,472 +597,19 @@ export default function PortfolioBot() {
     }
   }
 
-  const detectCurrentSection = useCallback(() => {
-    const sections = Array.from(document.querySelectorAll("main section[id]"));
-    const mid = window.innerHeight * 0.42;
-    let activeId = "top";
-
-    for (const sec of sections) {
-      const rect = sec.getBoundingClientRect();
-      if (rect.top <= mid && rect.bottom >= mid * 0.5) {
-        activeId = sec.id;
-      }
-    }
-    setCurrentSection(activeId);
-    return activeId;
-  }, []);
-
-  // Main 60fps Rigid-Body Physics + Smooth Stride + Dizzy Landing Solver
-  useEffect(() => {
-    let rafId;
-
-    const tick = () => {
-      const p = physRef.current;
-      const d = dragRef.current;
-      const { minX, maxX, floorY, vw } = getBounds();
-
-      // Stay completely still while camouflaged ("sleep") or waking up ("wake")
-      if (
-        !d.active &&
-        (poseRef.current === "sleep" || poseRef.current === "wake")
-      ) {
-        p.vx = 0;
-        p.vy = 0;
-        p.tilt = 0;
-        if (botRef.current) {
-          botRef.current.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) rotate(0deg)`;
-        }
-        rafId = requestAnimationFrame(tick);
-        return;
-      }
-
-      if (d.active) {
-        p.tilt = Math.max(-24, Math.min(24, p.vx * 1.45));
-      } else if (p.climbTargetY !== null && p.climbSideX !== null) {
-        const dy = p.climbTargetY - p.y;
-        p.x += (p.climbSideX - p.x) * 0.2;
-        if (Math.abs(dy) > 2) {
-          p.y += Math.sign(dy) * Math.min(Math.abs(dy), 2.4);
-          stepCounterRef.current += 1;
-          if (stepCounterRef.current % 8 === 0) {
-            setWalkStep((s) => (s === 0 ? 1 : 0));
-          }
-          setPose("climb");
-        } else {
-          p.climbTargetY = null;
-          p.climbSideX = null;
-          p.vy = -5.2;
-          p.vx = facing * 2.1;
-          p.grounded = false;
-          setPose("jump");
-        }
-        p.tilt = 0;
-      } else {
-        const prevY = p.y;
-        p.vy += GRAVITY;
-        p.x += p.vx;
-        p.y += p.vy;
-
-        // Only spin in mid-air if the user actually threw him!
-        if (!p.grounded && p.wasThrown && Math.hypot(p.vx, p.vy) > 4.5) {
-          p.tilt = (p.tilt + p.vx * 2.4) % 360;
-        } else {
-          p.tilt *= 0.72;
-          if (Math.abs(p.tilt) < 0.5) p.tilt = 0;
-        }
-
-        // Wall collisions
-        if (p.x < minX) {
-          p.x = minX;
-          p.vx = Math.abs(p.vx) * BOUNCE;
-          setFacing(1);
-        } else if (p.x > maxX) {
-          p.x = maxX;
-          p.vx = -Math.abs(p.vx) * BOUNCE;
-          setFacing(-1);
-        }
-
-        // Ceiling collision
-        if (p.y < 14) {
-          p.y = 14;
-          p.vy = Math.abs(p.vy) * 0.3;
-        }
-
-        // Land on top of headers, paragraphs, or project cards
-        let landedOnSurface = false;
-        if (p.vy >= 0) {
-          const platforms = getSafePlatforms();
-          for (const plat of platforms) {
-            const standY = plat.top - BOT_SIZE;
-            if (
-              p.x >= plat.left - 6 &&
-              p.x <= plat.right + 6 &&
-              prevY <= standY + 10 &&
-              p.y >= standY
-            ) {
-              p.y = standY;
-              if (p.vy > 4.2) {
-                p.vy = -p.vy * (BOUNCE * 0.55);
-              } else {
-                p.vy = 0;
-                p.grounded = true;
-                p.platform = plat;
-                if (p.wasThrown) triggerDizzyLanding();
-              }
-              p.vx *= FRICTION;
-              landedOnSurface = true;
-              break;
-            }
-          }
-        }
-
-        // Bottom viewport floor collision
-        const effectiveFloorY = p.x > vw - 115 ? floorY - 76 : floorY;
-        if (!landedOnSurface && p.y >= effectiveFloorY) {
-          p.y = effectiveFloorY;
-          if (p.vy > 4.5) {
-            p.vy = -p.vy * BOUNCE;
-          } else {
-            p.vy = 0;
-            p.grounded = true;
-            p.platform = null;
-            if (p.wasThrown) triggerDizzyLanding();
-          }
-          p.vx *= FRICTION;
-        }
-
-        if (p.grounded || Math.abs(p.vy) < 2) {
-          resolveTextOverlap(p);
-        }
-
-        // Smooth walking stride when grounded and not dizzy/chatting
-        if (p.grounded && !menuOpen && poseRef.current !== "dizzy") {
-          p.vx *= 0.8;
-
-          if (p.platform) {
-            if (p.x < p.platform.left - 4 || p.x > p.platform.right + 4) {
-              p.grounded = false;
-              p.platform = null;
-              p.walkTargetX = null;
-            }
-          }
-
-          if (p.walkTargetX !== null) {
-            const distToWalk = p.walkTargetX - p.x;
-            if (Math.abs(distToWalk) > 2) {
-              const walkSpeed = 1.35;
-              p.x += Math.sign(distToWalk) * walkSpeed;
-              setFacing(distToWalk > 0 ? 1 : -1);
-              stepCounterRef.current += 1;
-              if (stepCounterRef.current % 8 === 0) {
-                setWalkStep((s) => (s === 0 ? 1 : 0));
-              }
-              setPose("walk");
-            } else {
-              p.walkTargetX = null;
-              setPose(tip ? "explain" : "idle");
-            }
-          } else if (Math.abs(p.vx) < 0.2 && Math.abs(p.vy) < 0.2) {
-            setPose((prev) =>
-              prev === "jump" || prev === "fall" || prev === "drag"
-                ? tip
-                  ? "explain"
-                  : "idle"
-                : prev,
-            );
-          }
-        } else if (!p.grounded && p.vy > 2.5) {
-          setPose("fall");
-        }
-      }
-
-      if (botRef.current) {
-        botRef.current.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) rotate(${p.tilt.toFixed(1)}deg)`;
-      }
-
-      rafId = requestAnimationFrame(tick);
-    };
-
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [
-    facing,
-    getBounds,
-    getSafePlatforms,
-    menuOpen,
-    resolveTextOverlap,
-    tip,
-    triggerDizzyLanding,
-  ]);
-
-  // Drag & Throw Handlers: Immediately closes open bubble when dragged!
-  const handlePointerDown = (e) => {
-    if (e.target.closest("[data-bot-bubble]")) return;
-
-    e.preventDefault();
-    if (autoCloseTimerRef.current) clearTimeout(autoCloseTimerRef.current);
-
-    setTip(null);
-    setMenuOpen(false);
-    setAiError("");
-
-    const p = physRef.current;
-    p.grounded = false;
-    p.platform = null;
-    p.walkTargetX = null;
-    p.climbTargetY = null;
-    p.wasThrown = false;
-
-    dragRef.current = {
-      active: true,
-      moved: false,
-      startX: e.clientX,
-      startY: e.clientY,
-      offsetX: e.clientX - p.x,
-      offsetY: e.clientY - p.y,
-      history: [{ x: e.clientX, y: e.clientY, t: performance.now() }],
-    };
-    setPose("drag");
-  };
-
-  useEffect(() => {
-    const handlePointerMove = (e) => {
-      const p = physRef.current;
-      lastMousePosRef.current = { x: e.clientX, y: e.clientY };
-
-      const cx = p.x + BOT_SIZE / 2;
-      const cy = p.y + BOT_SIZE / 2;
-      const angle = Math.atan2(e.clientY - cy, e.clientX - cx);
-      setEyeOffset({
-        x: Math.cos(angle) * 2.4,
-        y: Math.sin(angle) * 1.8,
-      });
-
-      const d = dragRef.current;
-      if (d.active) {
-        if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) > 5) {
-          d.moved = true;
-        }
-
-        const { minX, maxX, floorY } = getBounds();
-        const nextX = Math.min(Math.max(minX, e.clientX - d.offsetX), maxX);
-        const nextY = Math.min(Math.max(12, e.clientY - d.offsetY), floorY);
-
-        p.vx = nextX - p.x;
-        p.vy = nextY - p.y;
-        p.x = nextX;
-        p.y = nextY;
-
-        if (Math.abs(p.vx) > 0.8) {
-          setFacing(p.vx > 0 ? 1 : -1);
-        }
-
-        const now = performance.now();
-        d.history.push({ x: e.clientX, y: e.clientY, t: now });
-        if (d.history.length > 5) d.history.shift();
-        return;
-      }
-
-      // Do not follow mouse while camouflaged, waking up, chatting, or dizzy
-      if (
-        menuOpen ||
-        poseRef.current === "dizzy" ||
-        poseRef.current === "sleep" ||
-        poseRef.current === "wake"
-      ) {
-        return;
-      }
-
-      clearTimeout(mouseFollowTimerRef.current);
-      mouseFollowTimerRef.current = setTimeout(() => {
-        if (
-          dragRef.current.active ||
-          menuOpen ||
-          poseRef.current === "dizzy" ||
-          poseRef.current === "sleep" ||
-          poseRef.current === "wake"
-        ) {
-          return;
-        }
-        const { minX, maxX, vw } = getBounds();
-        const safeRight = Math.min(maxX, vw - 125);
-        const desiredX = Math.min(
-          Math.max(minX, lastMousePosRef.current.x - BOT_SIZE / 2),
-          safeRight,
-        );
-
-        if (p.grounded && p.platform) {
-          const withinPlatX = Math.min(
-            Math.max(p.platform.left, desiredX),
-            p.platform.right,
-          );
-          if (Math.abs(withinPlatX - p.x) > 10) {
-            p.walkTargetX = withinPlatX;
-          }
-          if (Math.abs(lastMousePosRef.current.y - p.y) > 120) {
-            const platforms = getSafePlatforms();
-            if (platforms.length > 0) {
-              platforms.sort(
-                (a, b) =>
-                  Math.abs(a.top - BOT_SIZE - lastMousePosRef.current.y) -
-                  Math.abs(b.top - BOT_SIZE - lastMousePosRef.current.y),
-              );
-              const best = platforms[0];
-              const landingX = Math.min(
-                Math.max(best.left, desiredX),
-                best.right,
-              );
-              jumpToward(landingX, best.top - BOT_SIZE, best);
-            }
-          }
-        } else if (p.grounded && !p.platform) {
-          if (Math.abs(desiredX - p.x) > 14) {
-            p.walkTargetX = desiredX;
-          }
-        }
-      }, 650);
-    };
-
-    const handlePointerUp = () => {
-      const d = dragRef.current;
-      if (!d.active) return;
-      d.active = false;
-
-      if (!d.moved) {
-        setAiError("");
-        updateBubblePosition();
-        setMenuOpen(true);
-        setPose("idle");
-        return;
-      }
-
-      const p = physRef.current;
-      if (d.history.length >= 2) {
-        const first = d.history[0];
-        const last = d.history[d.history.length - 1];
-        const dt = Math.max(last.t - first.t, 16);
-        p.vx = Math.max(-22, Math.min(22, ((last.x - first.x) / dt) * 16));
-        p.vy = Math.max(-22, Math.min(22, ((last.y - first.y) / dt) * 16));
-      }
-
-      if (Math.hypot(p.vx, p.vy) > 6.5) {
-        p.wasThrown = true;
-      }
-      setPose("jump");
-    };
-
-    window.addEventListener("pointermove", handlePointerMove, {
-      passive: true,
-    });
-    window.addEventListener("pointerup", handlePointerUp);
-    window.addEventListener("pointercancel", handlePointerUp);
-    return () => {
-      window.removeEventListener("pointermove", handlePointerMove);
-      window.removeEventListener("pointerup", handlePointerUp);
-      window.removeEventListener("pointercancel", handlePointerUp);
-      clearTimeout(mouseFollowTimerRef.current);
-    };
-  }, [getBounds, getSafePlatforms, jumpToward, menuOpen, updateBubblePosition]);
-
-  // Track hovered card/pill silently for context when user clicks bot
-  useEffect(() => {
-    const handleMouseOver = (e) => {
-      const interactiveEl = e.target.closest(
-        "main li.rounded-full, main .rounded-2xl",
-      );
-      if (!interactiveEl) return;
-      const elementTip = getTipForElement(interactiveEl);
-      if (elementTip) {
-        setFocusedLabel(elementTip.title);
-      }
-    };
-
-    document.addEventListener("mouseover", handleMouseOver, { passive: true });
-    return () => {
-      document.removeEventListener("mouseover", handleMouseOver);
-    };
-  }, []);
-
-  // Smooth Scroll Coupling
-  useEffect(() => {
-    const handleScroll = () => {
-      const currentY = window.scrollY;
-      const deltaY = currentY - lastScrollYRef.current;
-      lastScrollYRef.current = currentY;
-
-      detectCurrentSection();
-
-      if (dragRef.current.active || Math.abs(deltaY) < 1) return;
-
-      // If visitor starts scrolling during sleep/wake, wake him up immediately
-      if (poseRef.current === "sleep" || poseRef.current === "wake") {
-        setPose("idle");
-      }
-
-      const p = physRef.current;
-      const { vh, minX, maxX } = getBounds();
-
-      if (p.platform) {
-        p.y -= deltaY;
-        p.platform.top -= deltaY;
-        p.platform.bottom -= deltaY;
-
-        if (p.y < 70 || p.y > vh - 82) {
-          p.platform = null;
-          p.grounded = false;
-          const platforms = getSafePlatforms();
-          if (platforms.length > 0) {
-            const next = platforms[0];
-            jumpToward(next.left + 14, next.top - BOT_SIZE, next);
-          } else {
-            p.vy = deltaY > 0 ? -7 : -3.5;
-            setPose("jump");
-          }
-        }
-      } else if (p.grounded) {
-        if (Math.abs(deltaY) > 14) {
-          p.grounded = false;
-          p.vy = -Math.min(7, Math.abs(deltaY) * 0.22);
-          setPose("jump");
-        }
-      }
-
-      if (deltaY < 0) {
-        scrollUpAccumRef.current += Math.abs(deltaY);
-        if (scrollUpAccumRef.current > 140 && p.climbTargetY === null) {
-          scrollUpAccumRef.current = 0;
-          const platforms = getSafePlatforms();
-          const climbable = platforms.find((pl) => pl.bottom - pl.top >= 75);
-          if (climbable) {
-            const sideX =
-              climbable.left - BOT_SIZE * 0.55 >= minX
-                ? climbable.left - BOT_SIZE * 0.55
-                : Math.min(climbable.right + BOT_SIZE * 0.45, maxX);
-            p.grounded = false;
-            p.platform = null;
-            p.climbSideX = sideX;
-            p.climbTargetY = climbable.top - BOT_SIZE;
-            setFacing(sideX < climbable.left ? 1 : -1);
-          }
-        }
-      } else {
-        scrollUpAccumRef.current = 0;
-      }
-    };
-
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", handleScroll);
-    };
-  }, [detectCurrentSection, getBounds, getSafePlatforms, jumpToward]);
-
   const handleQuickQuestion = (q) => {
     if (q.action === "explain_current") {
+      if (focusedCardTitle) {
+        handleAskAi(
+          `Architecture X-Ray for "${focusedCardTitle}": explain the stack, automation workflow, and business impact in 3 short sentences (no em dashes).`,
+        );
+        return;
+      }
       const secTip = SECTION_TIPS[currentSection] || SECTION_TIPS.top;
-      showTimedBubble(secTip, 0, "explain");
+      showBubble(secTip, 0, "explain");
       return;
     }
-    showTimedBubble(
+    showBubble(
       {
         title: q.label,
         text: q.answer,
@@ -864,49 +626,90 @@ export default function PortfolioBot() {
       style={{
         width: BOT_SIZE,
         height: BOT_SIZE,
-        transform: `translate3d(${physRef.current.x}px, ${physRef.current.y}px, 0)`,
+        transform: `translate3d(${posRef.current.x}px, ${posRef.current.y}px, 0)`,
       }}
-      className={`fixed top-0 left-0 z-[80] select-none pointer-events-none will-change-transform transition-[opacity] duration-700 ${
-        pose === "sleep" ? "opacity-20" : "opacity-100"
+      className={`fixed top-0 left-0 z-[80] select-none pointer-events-none will-change-transform transition-opacity duration-500 ${
+        pose === "sleep" ? "opacity-35" : "opacity-100"
       }`}
     >
-      {/* Speech Bubble / Interactive Ask Question Menu */}
+      {/* Speech Bubble / Interactive Co-Pilot Menu */}
       {(tip || menuOpen) && (
         <div
           data-bot-bubble
-          className={`pointer-events-auto absolute w-72 sm:w-80 rounded-2xl bg-surface/95 backdrop-blur-md border border-line shadow-xl p-3.5 text-left transition-all duration-200 ${
-            bubbleBelow ? "top-[48px]" : "bottom-[48px]"
+          className={`pointer-events-auto absolute w-72 sm:w-80 rounded-2xl bg-surface/95 backdrop-blur-md border border-line shadow-2xl p-3.5 text-left transition-all duration-200 ${
+            bubbleBelow ? "top-[50px]" : "bottom-[50px]"
           } ${bubbleAlignRight ? "right-0" : "left-0"}`}
         >
           <div className="flex items-center justify-between gap-2 mb-1.5">
             <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-accent truncate">
               <Sparkles size={12} className="shrink-0" />
               <span className="truncate">
-                {menuOpen ? "Ask Portfolio Guide" : tip?.title}
+                {menuOpen ? "Daryl's Portfolio Co-Pilot" : tip?.title}
               </span>
             </span>
-            <button
-              type="button"
-              onClick={() => {
-                if (autoCloseTimerRef.current)
-                  clearTimeout(autoCloseTimerRef.current);
-                setTip(null);
-                setMenuOpen(false);
-                setAiError("");
-                setPose("idle");
-              }}
-              aria-label="Close guide bubble"
-              className="p-1 rounded-md text-faint hover:text-text transition-colors shrink-0"
-            >
-              <X size={13} />
-            </button>
+            <div className="flex items-center gap-1 shrink-0">
+              {(posRef.current.pinnedByUser || minimalDock) && (
+                <button
+                  type="button"
+                  title="Resume smart section perching"
+                  onClick={() => {
+                    posRef.current.pinnedByUser = false;
+                    setMinimalDock(false);
+                    sessionStorage.removeItem(DOCKED_KEY);
+                    const safe = computeSectionPerch();
+                    posRef.current.targetX = safe.x;
+                    posRef.current.targetY = safe.y;
+                  }}
+                  className="p-1 rounded-md text-faint hover:text-accent transition-colors"
+                >
+                  <RotateCcw size={12} />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleCloseBubble}
+                aria-label="Close co-pilot bubble"
+                className="p-1 rounded-md text-faint hover:text-text transition-colors"
+              >
+                <X size={13} />
+              </button>
+            </div>
           </div>
 
           {menuOpen ? (
             <div className="space-y-2 mt-2">
-              <p className="text-xs text-muted">
-                Tap a question or ask anything about Daryl's work:
-              </p>
+              {/* Live Context Pill */}
+              <div className="flex items-center justify-between gap-1.5 rounded-lg bg-bg border border-line px-2.5 py-1 font-mono text-[10px] text-muted">
+                <span className="inline-flex items-center gap-1.5 truncate">
+                  <MapPin size={11} className="text-accent shrink-0" />
+                  <span className="truncate">
+                    Context:{" "}
+                    <strong className="text-text">
+                      {focusedCardTitle || currentSection.toUpperCase()}
+                    </strong>
+                  </span>
+                </span>
+                <span className="text-[9px] text-faint shrink-0">[?]</span>
+              </div>
+
+              {/* Architecture X-Ray button when hovering/viewing a specific card */}
+              {focusedCardTitle && (
+                <button
+                  type="button"
+                  disabled={askingAi}
+                  onClick={() =>
+                    handleAskAi(
+                      `Architecture X-Ray for "${focusedCardTitle}": break down the tech stack, workflow logic, and measurable result in 3 short sentences (no em dashes).`,
+                    )
+                  }
+                  className="w-full text-left font-mono text-[11px] px-2.5 py-1.5 rounded-lg border border-accent/40 bg-accent/10 text-accent hover:bg-accent hover:text-bg transition-colors flex items-center justify-between gap-2"
+                >
+                  <span className="truncate">
+                    Architecture X-Ray: {focusedCardTitle}
+                  </span>
+                  <Layers size={12} className="shrink-0" />
+                </button>
+              )}
 
               <div className="space-y-1.5">
                 {QUICK_QUESTIONS.map((q) => (
@@ -923,30 +726,48 @@ export default function PortfolioBot() {
                 ))}
               </div>
 
+              {/* Interactive Project Fit & Question Input */}
               <form
-                onSubmit={handleAskAi}
-                className="pt-2 border-t border-line flex items-center gap-1.5"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleAskAi();
+                }}
+                className="pt-2 border-t border-line space-y-1.5"
               >
-                <input
-                  type="text"
-                  value={customInput}
-                  onChange={(e) => setCustomInput(e.target.value)}
-                  disabled={askingAi}
-                  placeholder="Ask about a project or tech stack..."
-                  className="flex-1 min-w-0 rounded-lg bg-bg border border-line px-2.5 py-1.5 text-xs text-text placeholder:text-faint focus:outline-none focus:border-accent transition-colors"
-                />
-                <button
-                  type="submit"
-                  disabled={askingAi || !customInput.trim()}
-                  aria-label="Ask AI guide"
-                  className="shrink-0 w-7 h-7 rounded-full bg-text text-bg flex items-center justify-center disabled:opacity-40 hover:bg-accent transition-colors"
-                >
-                  {askingAi ? (
-                    <Loader2 size={13} className="animate-spin" />
-                  ) : (
-                    <Send size={12} />
-                  )}
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    ref={inputRef}
+                    type="text"
+                    value={customInput}
+                    onChange={(e) => setCustomInput(e.target.value)}
+                    disabled={askingAi}
+                    placeholder="Ask or paste a project idea to scope..."
+                    className="flex-1 min-w-0 rounded-lg bg-bg border border-line px-2.5 py-1.5 text-xs text-text placeholder:text-faint focus:outline-none focus:border-accent transition-colors"
+                  />
+                  <button
+                    type="submit"
+                    disabled={askingAi || !customInput.trim()}
+                    aria-label="Ask AI co-pilot"
+                    className="shrink-0 w-7 h-7 rounded-full bg-text text-bg flex items-center justify-center disabled:opacity-40 hover:bg-accent transition-colors"
+                  >
+                    {askingAi ? (
+                      <Loader2 size={13} className="animate-spin" />
+                    ) : (
+                      <Send size={12} />
+                    )}
+                  </button>
+                </div>
+
+                {customInput.trim().length > 12 && (
+                  <button
+                    type="button"
+                    disabled={askingAi}
+                    onClick={() => handleAskAi(customInput, true)}
+                    className="w-full text-center font-mono text-[10px] py-1 rounded-md bg-bg border border-accent/40 text-accent hover:bg-accent hover:text-bg transition-colors"
+                  >
+                    ⚡ Run Project Fit & Stack Estimator on this idea
+                  </button>
+                )}
               </form>
 
               {aiError && (
@@ -955,7 +776,9 @@ export default function PortfolioBot() {
             </div>
           ) : (
             <>
-              <p className="text-xs text-muted leading-relaxed">{tip.text}</p>
+              <p className="text-xs text-muted leading-relaxed whitespace-pre-line">
+                {tip.text}
+              </p>
               {!tip.isStatusOnly && (
                 <div className="mt-2.5 pt-2 border-t border-line flex items-center justify-between gap-2">
                   <button
@@ -967,21 +790,44 @@ export default function PortfolioBot() {
                     }}
                     className="font-mono text-[11px] text-faint hover:text-accent transition-colors"
                   >
-                    ← Back to questions
+                    ← Ask follow-up
                   </button>
                   {tip.showContactCta && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTip(null);
-                        setMenuOpen(false);
-                        openContactModal();
-                      }}
-                      className="inline-flex items-center gap-1 font-mono text-[11px] px-2.5 py-1 rounded-full bg-text text-bg hover:bg-accent transition-colors"
-                    >
-                      Message Daryl
-                      <ArrowUpRight size={11} />
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      {tip.briefText && (
+                        <button
+                          type="button"
+                          title="Copy scoped project brief"
+                          onClick={() => {
+                            navigator.clipboard.writeText(tip.briefText);
+                            setCopiedBrief(true);
+                            setTimeout(() => setCopiedBrief(false), 2000);
+                          }}
+                          className="p-1.5 rounded-full border border-line bg-bg text-muted hover:text-accent transition-colors"
+                        >
+                          {copiedBrief ? (
+                            <Check size={11} className="text-emerald-400" />
+                          ) : (
+                            <Copy size={11} />
+                          )}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (tip.briefText) {
+                            navigator.clipboard?.writeText(tip.briefText);
+                          }
+                          setTip(null);
+                          setMenuOpen(false);
+                          openContactModal();
+                        }}
+                        className="inline-flex items-center gap-1 font-mono text-[11px] px-2.5 py-1 rounded-full bg-text text-bg hover:bg-accent transition-colors"
+                      >
+                        {lastUserPrompt ? "Send Brief" : "Hire Daryl"}
+                        <ArrowUpRight size={11} />
+                      </button>
+                    </div>
                   )}
                 </div>
               )}
@@ -990,7 +836,7 @@ export default function PortfolioBot() {
         </div>
       )}
 
-      {/* Draggable, Throwable, Walking SVG Robot (Camouflages on Hero Role Pill before waking up) */}
+      {/* Calm, Hovering SVG Co-Pilot Robot */}
       <div
         role="button"
         tabIndex={0}
@@ -1002,56 +848,40 @@ export default function PortfolioBot() {
             setMenuOpen((v) => !v);
           }
         }}
-        aria-label="Interactive portfolio guide robot (click to ask, drag to throw)"
-        title="Click to ask a question · Drag & throw me!"
-        className={`pointer-events-auto group relative w-[40px] h-[40px] flex items-center justify-center touch-none focus:outline-none transition-all duration-700 ${
-          pose === "sleep"
-            ? "scale-90 grayscale"
-            : pose === "drag"
-              ? "cursor-grabbing scale-110"
-              : "cursor-grab scale-100"
+        aria-label="Interactive AI portfolio co-pilot (click to ask or press ?)"
+        title="Click to ask about Daryl's work · Press ? anytime"
+        className={`pointer-events-auto group relative w-[42px] h-[42px] flex items-center justify-center touch-none focus:outline-none transition-transform duration-300 ${
+          pose === "drag"
+            ? "cursor-grabbing scale-110"
+            : pose === "nod"
+              ? "animate-bounce"
+              : "cursor-pointer hover:scale-105"
         }`}
       >
+        {/* Silent Dwell-Time Curiosity Badge (No pop-up text, just a clean "i" indicator) */}
+        {hasDwellInsight && !menuOpen && !tip && (
+          <span className="absolute -top-2 -right-1 z-10 flex h-4 w-4 items-center justify-center rounded-full bg-accent text-bg font-mono text-[10px] font-bold shadow-md animate-bounce">
+            i
+          </span>
+        )}
+
         <svg
           viewBox="0 0 64 64"
-          className={`w-[40px] h-[40px] overflow-visible drop-shadow-md transition-transform duration-200 ${
-            pose === "sleep"
-              ? "translate-y-1.5 scale-y-90"
-              : pose === "jump"
-                ? "scale-x-90 scale-y-110"
-                : pose === "dizzy"
-                  ? "animate-bounce"
-                  : pose === "walk"
-                    ? walkStep === 0
-                      ? "-translate-y-0.5"
-                      : "translate-y-0"
-                    : ""
-          }`}
+          className="w-[42px] h-[42px] overflow-visible drop-shadow-md"
           style={{
-            transform: `${facing === -1 ? "scaleX(-1)" : "scaleX(1)"}`,
+            transform: facing === -1 ? "scaleX(-1)" : "scaleX(1)",
           }}
         >
-          {/* Ground contact shadow */}
+          {/* Soft Hover Shadow */}
           <ellipse
             cx="32"
             cy="60"
-            rx={
-              pose === "jump" || pose === "drag" || pose === "fall" ? "6" : "14"
-            }
-            ry="2.8"
-            className="fill-black/25 transition-all duration-150"
+            rx={pose === "glide" || pose === "drag" ? "8" : "13"}
+            ry="2.5"
+            className="fill-black/25 transition-all duration-200"
           />
 
-          {/* Dizzy Orbiting Stars above head when pose === "dizzy" */}
-          {pose === "dizzy" && (
-            <g className="animate-pulse">
-              <circle cx="16" cy="8" r="2.2" className="fill-accent" />
-              <circle cx="48" cy="10" r="2.2" className="fill-accent" />
-              <circle cx="32" cy="2" r="1.8" className="fill-text" />
-            </g>
-          )}
-
-          {/* Antenna (tucked low while camouflaged, pops up when awake) */}
+          {/* Smart Signal Antenna */}
           <line
             x1="32"
             y1="14"
@@ -1060,7 +890,7 @@ export default function PortfolioBot() {
             stroke="currentColor"
             strokeWidth="2.5"
             strokeLinecap="round"
-            className="text-text transition-all duration-500"
+            className="text-text transition-all duration-300"
           />
           {pose !== "sleep" && (
             <>
@@ -1069,7 +899,7 @@ export default function PortfolioBot() {
                 cy="5"
                 r="3.5"
                 className={
-                  tip || menuOpen || askingAi
+                  tip || menuOpen || askingAi || hasDwellInsight
                     ? "fill-accent animate-ping"
                     : "fill-accent"
                 }
@@ -1078,49 +908,33 @@ export default function PortfolioBot() {
             </>
           )}
 
-          {/* Left Arm */}
+          {/* Left Stabilizer Fin */}
           <rect
             x="8"
             y={
-              pose === "drag" || pose === "fall" || pose === "wake"
-                ? "20"
-                : pose === "climb"
-                  ? walkStep === 0
-                    ? "21"
-                    : "33"
-                  : pose === "walk"
-                    ? walkStep === 0
-                      ? "31"
-                      : "36"
-                    : "34"
+              pose === "wake" || pose === "explain" || pose === "nod"
+                ? "26"
+                : "33"
             }
             width="6"
             height="13"
             rx="3"
-            className="fill-surface stroke-line transition-all duration-150"
+            className="fill-surface stroke-line transition-all duration-200"
             strokeWidth="2"
           />
 
-          {/* Right Arm */}
+          {/* Right Stabilizer Fin */}
           <rect
             x="50"
             y={
-              pose === "drag" || pose === "fall"
-                ? "20"
-                : pose === "climb"
-                  ? walkStep === 0
-                    ? "33"
-                    : "21"
-                  : pose === "walk"
-                    ? walkStep === 0
-                      ? "36"
-                      : "31"
-                    : "34"
+              pose === "wake" || pose === "explain" || pose === "nod"
+                ? "26"
+                : "33"
             }
             width="6"
             height="13"
             rx="3"
-            className="fill-surface stroke-line transition-all duration-150"
+            className="fill-surface stroke-line transition-all duration-200"
             strokeWidth="2"
           />
 
@@ -1145,7 +959,7 @@ export default function PortfolioBot() {
             className="fill-bg"
           />
 
-          {/* Expressive Visor Eyes: Sleep (closed lines), Dizzy (X_X), Drag/Fall (wide), Wake (happy arcs), or Cursor-Tracking */}
+          {/* Expressive Visor Eyes */}
           {pose === "sleep" ? (
             <g
               stroke="currentColor"
@@ -1156,26 +970,7 @@ export default function PortfolioBot() {
               <line x1="23.5" y1="28.5" x2="29.5" y2="28.5" />
               <line x1="34.5" y1="28.5" x2="40.5" y2="28.5" />
             </g>
-          ) : pose === "dizzy" ? (
-            <g
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              className="text-accent"
-            >
-              <line x1="23.5" y1="25" x2="29.5" y2="31" />
-              <line x1="29.5" y1="25" x2="23.5" y2="31" />
-              <line x1="34.5" y1="25" x2="40.5" y2="31" />
-              <line x1="40.5" y1="25" x2="34.5" y2="31" />
-            </g>
-          ) : pose === "drag" || pose === "fall" ? (
-            <g>
-              <circle cx="26.5" cy="28" r="3.4" className="fill-accent" />
-              <circle cx="37.5" cy="28" r="3.4" className="fill-accent" />
-              <circle cx="27.3" cy="27" r="1.1" className="fill-bg" />
-              <circle cx="38.3" cy="27" r="1.1" className="fill-bg" />
-            </g>
-          ) : pose === "wake" ? (
+          ) : pose === "wake" || pose === "explain" || pose === "nod" ? (
             <g
               fill="none"
               stroke="currentColor"
@@ -1197,7 +992,7 @@ export default function PortfolioBot() {
             </g>
           )}
 
-          {/* Subtle Chest Status Bar */}
+          {/* Chest Status Bar */}
           <rect
             x="25"
             y="40"
@@ -1207,41 +1002,23 @@ export default function PortfolioBot() {
             className={pose === "sleep" ? "fill-muted/40" : "fill-accent/80"}
           />
 
-          {/* Left Foot */}
+          {/* Hover Thruster Base */}
           <rect
             x="21"
-            y={
-              pose === "walk" || pose === "climb"
-                ? walkStep === 0
-                  ? "45"
-                  : "49"
-                : pose === "jump"
-                  ? "45"
-                  : "48"
-            }
+            y="48"
             width="7"
-            height="8"
+            height="7"
             rx="3.5"
-            className="fill-text stroke-line transition-all duration-100"
+            className="fill-text stroke-line"
             strokeWidth="1.5"
           />
-
-          {/* Right Foot */}
           <rect
             x="36"
-            y={
-              pose === "walk" || pose === "climb"
-                ? walkStep === 0
-                  ? "49"
-                  : "45"
-                : pose === "jump"
-                  ? "46"
-                  : "48"
-            }
+            y="48"
             width="7"
-            height="8"
+            height="7"
             rx="3.5"
-            className="fill-text stroke-line transition-all duration-100"
+            className="fill-text stroke-line"
             strokeWidth="1.5"
           />
         </svg>
