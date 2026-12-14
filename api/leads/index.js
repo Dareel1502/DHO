@@ -34,13 +34,16 @@ export default async function handler(req, res) {
       const showTrash = req.query.trash === "1";
 
       if (showTrash) {
-        const cutoffIso = new Date(Date.now() - SIXTY_DAYS_MS).toISOString();
-        await supabase
-          .from("outreach_leads")
-          .delete()
-          .not("deleted_at", "is", null)
-          .lt("deleted_at", cutoffIso)
-          .catch(() => null);
+        try {
+          const cutoffIso = new Date(Date.now() - SIXTY_DAYS_MS).toISOString();
+          await supabase
+            .from("outreach_leads")
+            .delete()
+            .not("deleted_at", "is", null)
+            .lt("deleted_at", cutoffIso);
+        } catch {
+          // Ignore auto-purge errors if deleted_at isn't ready yet
+        }
       }
 
       let query = supabase
