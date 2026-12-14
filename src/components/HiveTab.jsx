@@ -471,8 +471,14 @@ export default function HiveTab({ token, onBusyChange, onJobsChange }) {
     if (permanent) {
       setTrashedJobs((prev) => prev.filter((j) => j.id !== job.id));
     } else {
+      const trashedItem = {
+        ...job,
+        deleted_at: new Date().toISOString(),
+        deletedAt: new Date().toISOString(),
+        daysRemaining: 60,
+      };
       setJobs((prev) => prev.filter((j) => j.id !== job.id));
-      setTrashedJobs((prev) => [{ ...job, daysRemaining: 60 }, ...prev]);
+      setTrashedJobs((prev) => [trashedItem, ...prev]);
       if (selectedJobId === job.id) setSelectedJobId(null);
     }
 
@@ -504,8 +510,15 @@ export default function HiveTab({ token, onBusyChange, onJobsChange }) {
   };
 
   const handleRestoreJob = async (job) => {
+    const cleanJob = {
+      ...job,
+      deleted_at: null,
+      deletedAt: null,
+      daysRemaining: null,
+    };
+
     setTrashedJobs((prev) => prev.filter((j) => j.id !== job.id));
-    setJobs((prev) => [job, ...prev]);
+    setJobs((prev) => [cleanJob, ...prev]);
 
     const res = await fetch("/api/hive", {
       method: "PATCH",

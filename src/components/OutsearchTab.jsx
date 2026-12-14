@@ -168,8 +168,14 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
     if (permanent) {
       setTrashedLeads((prev) => prev.filter((l) => l.id !== lead.id));
     } else {
+      const trashedItem = {
+        ...lead,
+        deleted_at: new Date().toISOString(),
+        deletedAt: new Date().toISOString(),
+        daysRemaining: 60,
+      };
       setLeads((prev) => prev.filter((l) => l.id !== lead.id));
-      setTrashedLeads((prev) => [{ ...lead, daysRemaining: 60 }, ...prev]);
+      setTrashedLeads((prev) => [trashedItem, ...prev]);
     }
 
     const res = await fetch(
@@ -193,8 +199,15 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
   }
 
   async function handleRestoreLead(lead) {
+    const cleanLead = {
+      ...lead,
+      deleted_at: null,
+      deletedAt: null,
+      daysRemaining: null,
+    };
+
     setTrashedLeads((prev) => prev.filter((l) => l.id !== lead.id));
-    setLeads((prev) => [lead, ...prev]);
+    setLeads((prev) => [cleanLead, ...prev]);
 
     const res = await fetch("/api/leads", {
       method: "PATCH",
