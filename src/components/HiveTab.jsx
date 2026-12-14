@@ -16,6 +16,8 @@ import {
   Calendar,
   BookOpen,
   PlusCircle,
+  MapPin,
+  Building2,
 } from "lucide-react";
 
 function BeeBotAvatar({ role, active, label, task }) {
@@ -51,7 +53,6 @@ function BeeBotAvatar({ role, active, label, task }) {
       `}</style>
 
       <div className="flex items-center gap-3">
-        {/* Animated Robotic Bee SVG matching PortfolioBot aesthetic */}
         <div
           style={{
             animation: active ? "beeHover 0.7s ease-in-out infinite" : "none",
@@ -59,7 +60,6 @@ function BeeBotAvatar({ role, active, label, task }) {
           className="relative w-12 h-12 shrink-0 flex items-center justify-center"
         >
           <svg viewBox="0 0 72 64" className="w-12 h-12 overflow-visible">
-            {/* Hover Shadow */}
             <ellipse
               cx="36"
               cy="60"
@@ -67,8 +67,6 @@ function BeeBotAvatar({ role, active, label, task }) {
               ry="2.5"
               className="fill-black/30 transition-all"
             />
-
-            {/* Left Mechanical Wing anchored cleanly to shoulder (19, 25) */}
             <g
               style={{
                 transformOrigin: "19px 25px",
@@ -94,8 +92,6 @@ function BeeBotAvatar({ role, active, label, task }) {
                 strokeWidth="1"
               />
             </g>
-
-            {/* Right Mechanical Wing anchored cleanly to shoulder (53, 25) */}
             <g
               style={{
                 transformOrigin: "53px 25px",
@@ -121,8 +117,6 @@ function BeeBotAvatar({ role, active, label, task }) {
                 strokeWidth="1"
               />
             </g>
-
-            {/* Twin Bee Antennae */}
             <path
               d="M 28 14 Q 24 6 20 6"
               fill="none"
@@ -141,8 +135,6 @@ function BeeBotAvatar({ role, active, label, task }) {
             />
             <circle cx="20" cy="6" r="2.5" className="fill-accent" />
             <circle cx="52" cy="6" r="2.5" className="fill-accent" />
-
-            {/* Robot Bee Chassis */}
             <rect
               x="18"
               y="13"
@@ -152,8 +144,6 @@ function BeeBotAvatar({ role, active, label, task }) {
               className="fill-text stroke-line"
               strokeWidth="2"
             />
-
-            {/* Bee Stripes on Lower Abdomen */}
             <rect
               x="20"
               y="36"
@@ -162,11 +152,7 @@ function BeeBotAvatar({ role, active, label, task }) {
               className="fill-accent"
             />
             <rect x="22" y="42" width="28" height="3" className="fill-accent" />
-
-            {/* Stinger */}
             <polygon points="33,48 39,48 36,54" className="fill-accent" />
-
-            {/* Dark Visor */}
             <rect
               x="23"
               y="18"
@@ -175,8 +161,6 @@ function BeeBotAvatar({ role, active, label, task }) {
               rx="6"
               className="fill-bg"
             />
-
-            {/* Glowing Eyes */}
             <circle
               cx="30.5"
               cy="25"
@@ -217,11 +201,13 @@ export default function HiveTab({ token }) {
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // Search / Scout State
-  const [keyword, setKeyword] = useState("GoHighLevel");
+  // Universal Search / Scout State (Any Role + Remote / Onsite / Hybrid)
+  const [keyword, setKeyword] = useState("");
+  const [workMode, setWorkMode] = useState("all"); // all | remote | onsite | hybrid
+  const [locationFilter, setLocationFilter] = useState("");
   const [maxDaysOld, setMaxDaysOld] = useState(14);
   const [scouting, setScouting] = useState(false);
-  const [activeBee, setActiveBee] = useState(null); // librarian | judger | writer | checker | reporter
+  const [activeBee, setActiveBee] = useState(null);
   const [statusBanner, setStatusBanner] = useState("");
 
   // Selected Job for Writer Bee Studio
@@ -229,14 +215,17 @@ export default function HiveTab({ token }) {
   const [writing, setWriting] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  // Manual Import (for OLJ / Upwork posts)
+  // Manual Import (OLJ / JobStreet / Indeed / LinkedIn / Upwork)
   const [showManualImport, setShowManualImport] = useState(false);
   const [manualTitle, setManualTitle] = useState("");
   const [manualCompany, setManualCompany] = useState("");
+  const [manualSource, setManualSource] = useState("OnlineJobs.ph");
+  const [manualWorkMode, setManualWorkMode] = useState("remote");
+  const [manualLocation, setManualLocation] = useState("");
   const [manualUrl, setManualUrl] = useState("");
   const [manualDesc, setManualDesc] = useState("");
 
-  // Reply Checker Modal / Quick Log
+  // Reply Checker
   const [checkingReplies, setCheckingReplies] = useState(false);
   const [replyCompanyInput, setReplyCompanyInput] = useState("");
   const [replySnippetInput, setReplySnippetInput] = useState("");
@@ -270,13 +259,13 @@ export default function HiveTab({ token }) {
     setScouting(true);
     setActiveBee("librarian");
     setStatusBanner(
-      `Librarian Bee is scanning 5 remote job archives for "${keyword}"...`,
+      `Librarian Bee is scanning 7 global & onsite job archives for "${keyword}" (${workMode.toUpperCase()})...`,
     );
 
     const judgeTimer = setTimeout(() => {
       setActiveBee("judger");
       setStatusBanner(
-        "Judger Bee is auditing results for scam red flags & skill match...",
+        "Judger Bee is verifying legitimacy & filtering scam posts...",
       );
     }, 2200);
 
@@ -287,13 +276,18 @@ export default function HiveTab({ token }) {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ keyword, maxDaysOld }),
+        body: JSON.stringify({
+          keyword,
+          workMode,
+          location: locationFilter,
+          maxDaysOld,
+        }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Scout failed");
 
       setStatusBanner(
-        `Scout complete: scanned ${json.scanned} posts, added ${json.added} new jobs to The Hive.`,
+        `Scout complete: scanned ${json.scanned} listings across 7 job boards, added ${json.added} matching jobs to The Hive.`,
       );
       await fetchJobs();
     } catch (err) {
@@ -310,9 +304,7 @@ export default function HiveTab({ token }) {
     if (!manualTitle.trim() || !manualDesc.trim() || scouting) return;
     setScouting(true);
     setActiveBee("judger");
-    setStatusBanner(
-      "Judger Bee is auditing your OnlineJobs.ph / manual post...",
-    );
+    setStatusBanner(`Judger Bee is auditing your ${manualSource} listing...`);
 
     try {
       const res = await fetch("/api/hive/scout", {
@@ -324,8 +316,10 @@ export default function HiveTab({ token }) {
         body: JSON.stringify({
           manualJob: {
             title: manualTitle,
-            company: manualCompany || "OnlineJobs.ph Employer",
-            source: "OnlineJobs.ph",
+            company: manualCompany || "Direct Employer",
+            source: manualSource,
+            work_mode: manualWorkMode,
+            location: manualLocation || "Specified in post",
             url: manualUrl || "https://www.onlinejobs.ph",
             description: manualDesc,
           },
@@ -336,10 +330,11 @@ export default function HiveTab({ token }) {
 
       setManualTitle("");
       setManualCompany("");
+      setManualLocation("");
       setManualUrl("");
       setManualDesc("");
       setShowManualImport(false);
-      setStatusBanner("Manual job audited and added to The Hive!");
+      setStatusBanner("Listing audited and added to The Hive!");
       await fetchJobs();
     } catch (err) {
       setStatusBanner(`Error: ${err.message}`);
@@ -355,7 +350,7 @@ export default function HiveTab({ token }) {
     setWriting(true);
     setActiveBee("writer");
     setStatusBanner(
-      `Writer Bee is composing a tailored, human application pitch for ${job.company}...`,
+      `Writer Bee is composing a tailored application message for ${job.company}...`,
     );
 
     try {
@@ -383,7 +378,7 @@ export default function HiveTab({ token }) {
         ),
       );
       setStatusBanner(
-        `Writer Bee finished your pitch for ${job.title}. Review it below before clicking Open & Apply.`,
+        `Writer Bee finished your application message for ${job.title}.`,
       );
     } catch (err) {
       setStatusBanner(`Error: ${err.message}`);
@@ -414,7 +409,7 @@ export default function HiveTab({ token }) {
       ),
     );
     setStatusBanner(
-      `Marked "${job.title}" as Applied! Checker Bee is now watching for replies.`,
+      `Marked "${job.title}" as Applied! Checker Bee is watching for replies.`,
     );
   };
 
@@ -477,10 +472,10 @@ export default function HiveTab({ token }) {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <span className="font-mono text-[11px] uppercase tracking-widest text-accent">
-              Autonomous Job Swarm · 5 Active BeeBots
+              Universal Job Swarm · Remote, Onsite & Hybrid
             </span>
             <h1 className="font-display text-2xl text-text mt-0.5">
-              The Hive — Job Hunt & Application Engine
+              The Hive — All-Industry Job Search & Application Engine
             </h1>
           </div>
           <div className="flex items-center gap-2 font-mono text-xs">
@@ -505,8 +500,8 @@ export default function HiveTab({ token }) {
             label="Librarian Bee"
             task={
               activeBee === "librarian"
-                ? "Scanning 5 job feeds..."
-                : "5 remote archives ready"
+                ? "Scanning 7 job archives..."
+                : "7 global & onsite boards"
             }
           />
           <BeeBotAvatar
@@ -515,8 +510,8 @@ export default function HiveTab({ token }) {
             label="Judger Bee"
             task={
               activeBee === "judger"
-                ? "Auditing scams & fit..."
-                : "Scam & fit shield active"
+                ? "Auditing legitimacy..."
+                : "All-role scam shield"
             }
           />
           <BeeBotAvatar
@@ -525,8 +520,8 @@ export default function HiveTab({ token }) {
             label="Writer Bee"
             task={
               activeBee === "writer"
-                ? "Drafting human pitch..."
-                : "Zero-em-dash pitch studio"
+                ? "Drafting tailored pitch..."
+                : "Role-adaptive pitch studio"
             }
           />
           <BeeBotAvatar
@@ -551,90 +546,192 @@ export default function HiveTab({ token }) {
           />
         </div>
 
-        {/* Hardcoded Digital Library Search Bar + Date Window */}
+        {/* Universal Job Search Bar: Any Role + Work Mode (All / Remote / Onsite / Hybrid) + Location */}
         <form
           onSubmit={handleLaunchScout}
-          className="rounded-xl border border-line bg-bg p-4 flex flex-col md:flex-row items-stretch md:items-center gap-3"
+          className="rounded-xl border border-line bg-bg p-4 space-y-3"
         >
-          <div className="flex items-center gap-2 text-accent font-mono text-xs shrink-0">
-            <BookOpen size={15} />
-            <span>LIBRARY QUERY:</span>
+          <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
+            <div className="flex items-center gap-2 text-accent font-mono text-xs shrink-0">
+              <BookOpen size={15} />
+              <span>ANY ROLE:</span>
+            </div>
+
+            <input
+              type="text"
+              value={keyword}
+              onChange={(e) => setKeyword(e.target.value)}
+              placeholder="Search ANY job (e.g. Accountant, Nurse, Customer Support, Engineer, VA, Marketing, Developer)..."
+              className="flex-1 rounded-xl border border-line bg-surface px-3.5 py-2 font-mono text-xs text-text focus:border-accent focus:outline-none"
+            />
+
+            {/* Work Mode Selector: All / Remote / Onsite / Hybrid */}
+            <div className="flex items-center gap-2 shrink-0">
+              <Building2 size={14} className="text-muted" />
+              <select
+                value={workMode}
+                onChange={(e) => setWorkMode(e.target.value)}
+                className="rounded-xl border border-line bg-surface px-3 py-2 font-mono text-xs text-text focus:border-accent focus:outline-none"
+              >
+                <option value="all">All Setups (Remote + Onsite)</option>
+                <option value="remote">Remote Only</option>
+                <option value="onsite">Onsite Only</option>
+                <option value="hybrid">Hybrid Only</option>
+              </select>
+            </div>
+
+            {/* Optional Location / Country Filter */}
+            <div className="flex items-center gap-2 shrink-0">
+              <MapPin size={14} className="text-muted" />
+              <input
+                type="text"
+                value={locationFilter}
+                onChange={(e) => setLocationFilter(e.target.value)}
+                placeholder="Location (optional)"
+                className="w-36 rounded-xl border border-line bg-surface px-3 py-2 font-mono text-xs text-text focus:border-accent focus:outline-none"
+              />
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <Calendar size={14} className="text-muted" />
+              <select
+                value={maxDaysOld}
+                onChange={(e) => setMaxDaysOld(Number(e.target.value))}
+                className="rounded-xl border border-line bg-surface px-3 py-2 font-mono text-xs text-text focus:border-accent focus:outline-none"
+              >
+                <option value={3}>3 days</option>
+                <option value={7}>7 days</option>
+                <option value={14}>14 days</option>
+                <option value={30}>30 days</option>
+              </select>
+            </div>
           </div>
 
-          <input
-            type="text"
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
-            placeholder="e.g. GoHighLevel, Funnel Builder, React, Automation, Virtual Assistant..."
-            className="flex-1 rounded-xl border border-line bg-surface px-3.5 py-2 font-mono text-xs text-text focus:border-accent focus:outline-none"
-          />
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-line/60">
+            <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-faint">
+              <span>Quick Board Links:</span>
+              <a
+                href={`https://www.onlinejobs.ph/jobseekers/jobsearch?jobkeyword=${encodeURIComponent(keyword || "remote")}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-accent hover:underline"
+              >
+                OnlineJobs.ph ↗
+              </a>
+              <span>·</span>
+              <a
+                href={`https://ph.jobstreet.com/${encodeURIComponent((keyword || "jobs").replace(/\s+/g, "-"))}-jobs`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-accent hover:underline"
+              >
+                JobStreet PH ↗
+              </a>
+              <span>·</span>
+              <a
+                href={`https://ph.indeed.com/jobs?q=${encodeURIComponent(keyword || "")}&l=${encodeURIComponent(locationFilter || "Philippines")}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-accent hover:underline"
+              >
+                Indeed ↗
+              </a>
+              <span>·</span>
+              <a
+                href={`https://www.linkedin.com/jobs/search/?keywords=${encodeURIComponent(keyword || "")}&location=${encodeURIComponent(locationFilter || "Philippines")}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-accent hover:underline"
+              >
+                LinkedIn ↗
+              </a>
+            </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <Calendar size={14} className="text-muted" />
-            <select
-              value={maxDaysOld}
-              onChange={(e) => setMaxDaysOld(Number(e.target.value))}
-              className="rounded-xl border border-line bg-surface px-3 py-2 font-mono text-xs text-text focus:border-accent focus:outline-none"
-            >
-              <option value={3}>Last 3 days</option>
-              <option value={7}>Last 7 days</option>
-              <option value={14}>Last 14 days</option>
-              <option value={30}>Last 30 days</option>
-            </select>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowManualImport((v) => !v)}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 py-2 font-mono text-xs text-muted hover:text-accent hover:border-accent transition-colors"
+              >
+                <PlusCircle size={14} />
+                Paste External Job
+              </button>
+
+              <button
+                type="submit"
+                disabled={scouting || !keyword.trim()}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-text text-bg px-4 py-2 font-mono text-xs font-medium hover:bg-accent transition-colors disabled:opacity-40"
+              >
+                {scouting ? (
+                  <Loader2 size={14} className="animate-spin" />
+                ) : (
+                  <Search size={14} />
+                )}
+                Search All Boards
+              </button>
+            </div>
           </div>
-
-          <button
-            type="submit"
-            disabled={scouting || !keyword.trim()}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-text text-bg px-4 py-2 font-mono text-xs font-medium hover:bg-accent transition-colors disabled:opacity-40"
-          >
-            {scouting ? (
-              <Loader2 size={14} className="animate-spin" />
-            ) : (
-              <Search size={14} />
-            )}
-            Deploy Librarian & Judger
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowManualImport((v) => !v)}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 py-2 font-mono text-xs text-muted hover:text-accent hover:border-accent transition-colors"
-          >
-            <PlusCircle size={14} />
-            Paste OLJ Job
-          </button>
         </form>
 
-        {/* Optional OLJ / Upwork Manual Job Import */}
+        {/* Manual Job Import for OLJ / JobStreet / Indeed / LinkedIn / Upwork */}
         {showManualImport && (
           <form
             onSubmit={handleManualImport}
             className="rounded-xl border border-accent/40 bg-bg p-4 space-y-3"
           >
             <p className="font-mono text-xs text-accent">
-              Paste any OnlineJobs.ph / Upwork listing — Judger & Writer Bees
-              will audit and draft your pitch:
+              Paste any listing from OnlineJobs.ph, JobStreet, Indeed, LinkedIn,
+              or Upwork:
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
               <input
                 type="text"
                 required
-                placeholder="Job Title (e.g. GHL Specialist)"
+                placeholder="Job Title"
                 value={manualTitle}
                 onChange={(e) => setManualTitle(e.target.value)}
                 className="rounded-xl border border-line bg-surface px-3 py-2 font-mono text-xs text-text"
               />
               <input
                 type="text"
-                placeholder="Company / Client Name"
+                placeholder="Company Name"
                 value={manualCompany}
                 onChange={(e) => setManualCompany(e.target.value)}
                 className="rounded-xl border border-line bg-surface px-3 py-2 font-mono text-xs text-text"
               />
+              <select
+                value={manualSource}
+                onChange={(e) => setManualSource(e.target.value)}
+                className="rounded-xl border border-line bg-surface px-3 py-2 font-mono text-xs text-text"
+              >
+                <option value="OnlineJobs.ph">OnlineJobs.ph</option>
+                <option value="JobStreet">JobStreet</option>
+                <option value="Indeed">Indeed</option>
+                <option value="LinkedIn">LinkedIn</option>
+                <option value="Upwork">Upwork</option>
+                <option value="Direct / Other">Direct / Other</option>
+              </select>
+              <select
+                value={manualWorkMode}
+                onChange={(e) => setManualWorkMode(e.target.value)}
+                className="rounded-xl border border-line bg-surface px-3 py-2 font-mono text-xs text-text"
+              >
+                <option value="remote">Remote</option>
+                <option value="onsite">Onsite</option>
+                <option value="hybrid">Hybrid</option>
+              </select>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
+                type="text"
+                placeholder="City / Country (e.g. Manila, Taytay, USA, Worldwide)"
+                value={manualLocation}
+                onChange={(e) => setManualLocation(e.target.value)}
+                className="rounded-xl border border-line bg-surface px-3 py-2 font-mono text-xs text-text"
+              />
               <input
                 type="url"
-                placeholder="Job URL (https://onlinejobs.ph/...)"
+                placeholder="Listing URL (https://...)"
                 value={manualUrl}
                 onChange={(e) => setManualUrl(e.target.value)}
                 className="rounded-xl border border-line bg-surface px-3 py-2 font-mono text-xs text-text"
@@ -676,14 +773,14 @@ export default function HiveTab({ token }) {
 
       {/* MAIN SPLIT WORKSPACE: LEFT = JUDGED JOB FEED, RIGHT = WRITER STUDIO & CHECKER */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* LEFT COLUMN (7 cols): Judged Job Feed */}
         <section className="lg:col-span-7 space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-lg text-text">
               Scouted & Judged Opportunities
             </h2>
-            <span className="font-mono text-[11px] text-faint">
-              Sources: Remotive · RemoteOK · Jobicy · WWR · Working Nomads
+            <span className="font-mono text-[10px] text-faint text-right">
+              Remotive · RemoteOK · Jobicy · Arbeitnow · Himalayas · The Muse ·
+              Working Nomads
             </span>
           </div>
 
@@ -697,8 +794,8 @@ export default function HiveTab({ token }) {
                 The Hive library is empty
               </p>
               <p className="font-mono text-xs text-muted">
-                Enter a role like "GoHighLevel" or "Automation" above and click
-                Deploy Librarian & Judger.
+                Enter any job title above, pick Remote, Onsite, or All, and
+                click Search All Boards.
               </p>
             </div>
           ) : (
@@ -758,7 +855,6 @@ export default function HiveTab({ token }) {
                       </button>
                     </div>
 
-                    {/* Judger Bee Verdict Note */}
                     <p className="rounded-xl border border-line bg-bg/90 px-3 py-2 font-mono text-[11px] text-muted">
                       <strong className="text-text">Judger Bee:</strong>{" "}
                       {job.judge_notes}
@@ -804,9 +900,8 @@ export default function HiveTab({ token }) {
           )}
         </section>
 
-        {/* RIGHT COLUMN (5 cols): Writer Bee Review Studio + Checker/Reporter Box */}
+        {/* RIGHT COLUMN: Writer Bee Studio + Checker/Reporter Box */}
         <aside className="lg:col-span-5 space-y-6">
-          {/* Writer Bee Studio */}
           <div className="rounded-2xl border border-line bg-surface p-5 space-y-4">
             <div className="flex items-center justify-between">
               <div>
@@ -833,7 +928,7 @@ export default function HiveTab({ token }) {
             {!selectedJob ? (
               <p className="font-mono text-xs text-muted">
                 Select any job on the left to review its requirements and
-                generate a human pitch.
+                generate a tailored pitch.
               </p>
             ) : (
               <>
@@ -846,7 +941,6 @@ export default function HiveTab({ token }) {
                   </p>
                 </div>
 
-                {/* Scanned Application Requirements */}
                 {Array.isArray(selectedJob.key_requirements) &&
                   selectedJob.key_requirements.length > 0 && (
                     <div className="space-y-1.5">
@@ -866,7 +960,6 @@ export default function HiveTab({ token }) {
                     </div>
                   )}
 
-                {/* Editable Pitch (Zero Em Dashes) */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
                     <label className="font-mono text-[11px] text-muted">
@@ -902,12 +995,11 @@ export default function HiveTab({ token }) {
                         ),
                       );
                     }}
-                    placeholder="Click 'AI Tailor' to generate a humanized application message for this role..."
+                    placeholder="Click 'AI Tailor' to generate a tailored application message for this role..."
                     className="w-full rounded-xl border border-line bg-bg p-3 font-mono text-xs leading-relaxed text-text focus:border-accent focus:outline-none"
                   />
                 </div>
 
-                {/* Redirect to Platform + Mark Applied */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                   <a
                     href={selectedJob.url}
@@ -939,7 +1031,6 @@ export default function HiveTab({ token }) {
             )}
           </div>
 
-          {/* Checker & Reporter Bee Reply Monitor */}
           <form
             onSubmit={handleLogOrCheckReply}
             className="rounded-2xl border border-line bg-surface p-5 space-y-3"
@@ -957,8 +1048,8 @@ export default function HiveTab({ token }) {
             </div>
 
             <p className="font-mono text-[11px] text-muted leading-relaxed">
-              Log an employer reply or run a check — Reporter Bee will update
-              the status and email a full summary to{" "}
+              Log an employer reply or run an inbox check — Reporter Bee will
+              update the status and email a summary to{" "}
               <span className="text-text">darylhans22@gmail.com</span>.
             </p>
 
