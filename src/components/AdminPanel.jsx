@@ -37,6 +37,7 @@ export default function AdminPanel({ onExit }) {
   const [loggingIn, setLoggingIn] = useState(false);
 
   const [tab, setTab] = useState("overview");
+  const [visitedTabs, setVisitedTabs] = useState({ overview: true });
   const [loadingData, setLoadingData] = useState(false);
   const [data, setData] = useState({
     connected: true,
@@ -62,6 +63,10 @@ export default function AdminPanel({ onExit }) {
 
   const fetchingRef = useRef(false);
 
+  useEffect(() => {
+    setVisitedTabs((prev) => (prev[tab] ? prev : { ...prev, [tab]: true }));
+  }, [tab]);
+
   const fetchDashboard = useCallback(
     async (activeToken = token) => {
       if (!activeToken || fetchingRef.current) return;
@@ -69,23 +74,16 @@ export default function AdminPanel({ onExit }) {
       setLoadingData(true);
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 10000);
+      const timeoutId = setTimeout(() => controller.abort(), 15000);
 
       try {
-        const [adminRes, leadsRes, hiveRes] = await Promise.all([
-          fetch("/api/admin", {
-            headers: { Authorization: `Bearer ${activeToken}` },
-            signal: controller.signal,
-          }),
-          fetch("/api/leads", {
-            headers: { Authorization: `Bearer ${activeToken}` },
-            signal: controller.signal,
-          }).catch(() => null),
-          fetch("/api/hive", {
-            headers: { Authorization: `Bearer ${activeToken}` },
-            signal: controller.signal,
-          }).catch(() => null),
-        ]);
+        const headers = { Authorization: `Bearer ${activeToken}` };
+
+        // 1. Fetch Portfolio Telemetry first
+        const adminRes = await fetch("/api/admin", {
+          headers,
+          signal: controller.signal,
+        });
 
         if (adminRes.status === 401) {
           sessionStorage.removeItem(TOKEN_KEY);
@@ -98,14 +96,32 @@ export default function AdminPanel({ onExit }) {
           setData(json);
         }
 
+        // 2. Fetch active Outsearch Leads second
+        const leadsRes = await fetch("/api/leads", {
+          headers,
+          signal: controller.signal,
+        }).catch(() => null);
+
         if (leadsRes && leadsRes.ok) {
           const leadsJson = await leadsRes.json();
-          setLeads(Array.isArray(leadsJson.leads) ? leadsJson.leads : []);
+          const active = Array.isArray(leadsJson.leads)
+            ? leadsJson.leads.filter((l) => !l.deletedAt && !l.deleted_at)
+            : [];
+          setLeads(active);
         }
+
+        // 3. Fetch active Hive Jobs third
+        const hiveRes = await fetch("/api/hive", {
+          headers,
+          signal: controller.signal,
+        }).catch(() => null);
 
         if (hiveRes && hiveRes.ok) {
           const hiveJson = await hiveRes.json();
-          setHiveJobs(Array.isArray(hiveJson.jobs) ? hiveJson.jobs : []);
+          const active = Array.isArray(hiveJson.jobs)
+            ? hiveJson.jobs.filter((j) => !j.deletedAt && !j.deleted_at)
+            : [];
+          setHiveJobs(active);
         }
       } catch {
         // Abort or transient network error — always release Syncing spinner
@@ -149,6 +165,23 @@ export default function AdminPanel({ onExit }) {
     },
     [fetchDashboard, token],
   );
+
+  // Live active list callbacks from child tabs (keeps sidebar badges & Overview in sync)
+  const handleOutsearchLeadsChange = useCallback((activeLeads) => {
+    setLeads(
+      Array.isArray(activeLeads)
+        ? activeLeads.filter((l) => !l.deletedAt && !l.deleted_at)
+        : [],
+    );
+  }, []);
+
+  const handleHiveJobsChange = useCallback((activeJobs) => {
+    setHiveJobs(
+      Array.isArray(activeJobs)
+        ? activeJobs.filter((j) => !j.deletedAt && !j.deleted_at)
+        : [],
+    );
+  }, []);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -281,40 +314,51 @@ export default function AdminPanel({ onExit }) {
     });
   };
 
-  // Derived Outsearch, Hive & Traffic Analytics for Overview
+  // Derived Outsearch, Hive & Traffic Analytics for Overview (active records only)
   const analytics = useMemo(() => {
-    const totalLeads = leads.length;
-    const newLeads = leads.filter((l) => l.status === "new").length;
-    const contactedLeads = leads.filter((l) => l.status === "contacted").length;
-    const followedUpLeads = leads.filter(
+    const activeLeads = leads.filter((l) => !l.deletedAt && !l.deleted_at);
+    const activeHiveJobs = hiveJobs.filter(
+      (j) => !j.deletedAt && !j.deleted_at,
+    );
+
+    const totalLeads = activeLeads.length;
+    const newLeads = activeLeads.filter((l) => l.status === "new").length;
+    const contactedLeads = activeLeads.filter(
+      (l) => l.status === "contacted",
+    ).length;
+    const followedUpLeads = activeLeads.filter(
       (l) => l.status === "followed_up",
     ).length;
-    const wonOrReplied = leads.filter(
+    const wonOrReplied = activeLeads.filter(
       (l) => l.status === "replied" || l.status === "won",
     ).length;
-    const dueFollowUps = leads.filter((l) => l.followUpDue).length;
-    const criticalAlerts = leads.filter(
+    const dueFollowUps = activeLeads.filter((l) => l.followUpDue).length;
+    const criticalAlerts = activeLeads.filter(
       (l) => l.severity === "CRITICAL",
     ).length;
-    const highAlerts = leads.filter((l) => l.severity === "HIGH").length;
-    const noWebsiteCount = leads.filter((l) => !l.website).length;
+    const highAlerts = activeLeads.filter((l) => l.severity === "HIGH").length;
+    const noWebsiteCount = activeLeads.filter((l) => !l.website).length;
 
-    const totalHiveJobs = hiveJobs.length;
-    const hiveVerified = hiveJobs.filter(
+    const totalHiveJobs = activeHiveJobs.length;
+    const hiveVerified = activeHiveJobs.filter(
       (j) => j.verdict === "VERIFIED",
     ).length;
-    const hiveScamsBlocked = hiveJobs.filter(
+    const hiveScamsBlocked = activeHiveJobs.filter(
       (j) => j.verdict === "SCAM" || j.status === "rejected_scam",
     ).length;
-    const hiveDrafted = hiveJobs.filter((j) => j.status === "drafted").length;
-    const hiveApplied = hiveJobs.filter((j) => j.status === "applied").length;
-    const hiveReplied = hiveJobs.filter(
+    const hiveDrafted = activeHiveJobs.filter(
+      (j) => j.status === "drafted",
+    ).length;
+    const hiveApplied = activeHiveJobs.filter(
+      (j) => j.status === "applied",
+    ).length;
+    const hiveReplied = activeHiveJobs.filter(
       (j) => j.status === "replied" || j.status === "interview",
     ).length;
     const avgLegitimacy =
       totalHiveJobs > 0
         ? Math.round(
-            hiveJobs.reduce(
+            activeHiveJobs.reduce(
               (acc, j) => acc + Number(j.legitimacy_score || 0),
               0,
             ) / totalHiveJobs,
@@ -476,7 +520,7 @@ export default function AdminPanel({ onExit }) {
           icon: Radar,
           isRunning: outsearchBusy,
           runningLabel: "Scraping...",
-          badge: analytics.totalLeads > 0 ? analytics.totalLeads : null,
+          badge: analytics.totalLeads,
           accent: true,
         },
         {
@@ -485,7 +529,7 @@ export default function AdminPanel({ onExit }) {
           icon: Briefcase,
           isRunning: hiveBusy,
           runningLabel: "Scanning...",
-          badge: analytics.totalHiveJobs > 0 ? analytics.totalHiveJobs : null,
+          badge: analytics.totalHiveJobs,
           accent: true,
         },
       ],
@@ -605,12 +649,12 @@ export default function AdminPanel({ onExit }) {
             </div>
             {hiveBusy && (
               <p className="text-[10px] text-muted pl-5">
-                • The Hive scanning job boards...
+                - The Hive scanning job boards...
               </p>
             )}
             {outsearchBusy && (
               <p className="text-[10px] text-muted pl-5">
-                • Outsearch scraping local leads...
+                - Outsearch scraping local leads...
               </p>
             )}
           </div>
@@ -721,18 +765,27 @@ export default function AdminPanel({ onExit }) {
             </div>
           )}
 
-          {/* TAB 1: OUTSEARCH (Persistent mount: keeps running & preserves state on tab switch) */}
-          <div className={tab === "outsearch" ? "block" : "hidden"}>
-            <OutsearchTab
-              token={token}
-              onBusyChange={handleOutsearchBusyChange}
-            />
-          </div>
+          {/* TAB 1: OUTSEARCH (Lazy mount on first visit, stays alive afterward) */}
+          {visitedTabs.outsearch && (
+            <div className={tab === "outsearch" ? "block" : "hidden"}>
+              <OutsearchTab
+                token={token}
+                onBusyChange={handleOutsearchBusyChange}
+                onLeadsChange={handleOutsearchLeadsChange}
+              />
+            </div>
+          )}
 
-          {/* TAB 2: THE HIVE (Persistent mount: keeps running & preserves state on tab switch) */}
-          <div className={tab === "hive" ? "block" : "hidden"}>
-            <HiveTab token={token} onBusyChange={handleHiveBusyChange} />
-          </div>
+          {/* TAB 2: THE HIVE (Lazy mount on first visit, stays alive afterward) */}
+          {visitedTabs.hive && (
+            <div className={tab === "hive" ? "block" : "hidden"}>
+              <HiveTab
+                token={token}
+                onBusyChange={handleHiveBusyChange}
+                onJobsChange={handleHiveJobsChange}
+              />
+            </div>
+          )}
 
           {/* TAB 3: OVERVIEW (Unified Analytics, Graphs & Status Report) */}
           {tab === "overview" && (

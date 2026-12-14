@@ -198,7 +198,7 @@ function BeeBotAvatar({ role, active, label, task }) {
   );
 }
 
-export default function HiveTab({ token, onBusyChange }) {
+export default function HiveTab({ token, onBusyChange, onJobsChange }) {
   const [jobs, setJobs] = useState([]);
   const [trashedJobs, setTrashedJobs] = useState([]);
   const [viewTrash, setViewTrash] = useState(false);
@@ -236,8 +236,12 @@ export default function HiveTab({ token, onBusyChange }) {
   // Notify AdminPanel whenever any BeeBot is running in the background
   useEffect(() => {
     onBusyChange?.(scouting || writing || checkingReplies);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scouting, writing, checkingReplies]);
+  }, [scouting, writing, checkingReplies, onBusyChange]);
+
+  // Keep AdminPanel's active Hive job count & Overview analytics in sync
+  useEffect(() => {
+    onJobsChange?.(jobs.filter((j) => !j.deleted_at && !j.deletedAt));
+  }, [jobs, onJobsChange]);
 
   const fetchJobs = async () => {
     setLoading(true);

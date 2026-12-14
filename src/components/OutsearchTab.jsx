@@ -17,7 +17,7 @@ const SEVERITY_STYLES = {
   MEDIUM: "border-line bg-bg text-muted",
 };
 
-export default function OutsearchTab({ token, onBusyChange }) {
+export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
   const [query, setQuery] = useState("");
   const [location, setLocation] = useState("");
   const [maxResults, setMaxResults] = useState(15);
@@ -40,6 +40,11 @@ export default function OutsearchTab({ token, onBusyChange }) {
     "Content-Type": "application/json",
     Authorization: `Bearer ${token}`,
   };
+
+  // Keep AdminPanel's active Outsearch count & Overview analytics in sync
+  useEffect(() => {
+    onLeadsChange?.(leads.filter((l) => !l.deletedAt && !l.deleted_at));
+  }, [leads, onLeadsChange]);
 
   async function fetchLeads() {
     try {
