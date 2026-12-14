@@ -1,16 +1,6 @@
-import { createClient } from "@supabase/supabase-js";
+import { supabase } from "../_supabase.js";
 
 const SIXTY_DAYS_MS = 60 * 24 * 60 * 60 * 1000;
-
-function getSupabase() {
-  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.SUPABASE_ANON_KEY ||
-    process.env.VITE_SUPABASE_ANON_KEY;
-  if (!url || !key) return null;
-  return createClient(url, key);
-}
 
 function isAuthorized(req) {
   const auth = req.headers.authorization || "";
@@ -23,27 +13,36 @@ function isAuthorized(req) {
   );
 }
 
+function cleanError(err) {
+  const msg = String(err?.message || err || "Unknown database error");
+  if (msg.includes("<!DOCTYPE html") || msg.includes("<html")) {
+    return "Supabase returned a 500/522 HTML gateway error (project may be waking up or SUPABASE_URL is misconfigured).";
+  }
+  return msg;
+}
+
 export default async function handler(req, res) {
   if (!isAuthorized(req)) {
     return res.status(401).json({ error: "Unauthorized" });
   }
-
-  const supabase = getSupabase();
   if (!supabase) {
     return res.status(500).json({ error: "Supabase env vars missing" });
   }
 
   try {
-    // Auto-purge items deleted more than 60 days ago
-    const cutoffIso = new Date(Date.now() - SIXTY_DAYS_MS).toISOString();
-    await supabase
-      .from("outreach_leads")
-      .delete()
-      .not("deleted_at", "is", null)
-      .lt("deleted_at", cutoffIso);
-
     if (req.method === "GET") {
       const showTrash = req.query.trash === "1";
+
+      if (showTrash) {
+        const cutoffIso = new Date(Date.now() - SIXTY_DAYS_MS).toISOString();
+        await supabase
+          .from("outreach_leads")
+          .delete()
+          .not("deleted_at", "is", null)
+          .lt("deleted_at", cutoffIso)
+          .catch(() => null);
+      }
+
       let query = supabase
         .from("outreach_leads")
         .select("*")
@@ -146,6 +145,6 @@ export default async function handler(req, res) {
 
     return res.status(405).json({ error: "Method not allowed" });
   } catch (err) {
-    return res.status(500).json({ error: err.message });
+    return res.status(500).json({ error: cleanError(err) });
   }
 }
