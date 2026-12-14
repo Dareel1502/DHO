@@ -78,7 +78,7 @@ export default function App() {
       <div className="min-h-svh selection:bg-accent selection:text-bg">
         <Nav />
         <div className="md:pl-16">
-          <main>
+          <main className="w-full px-5 sm:px-8 lg:px-12">
             <Hero />
             <Stats />
             <Work />
@@ -90,7 +90,9 @@ export default function App() {
             <About />
             <Contact />
           </main>
-          <Footer />
+          <div className="w-full px-5 sm:px-8 lg:px-12">
+            <Footer />
+          </div>
         </div>
       </div>
       <ContactModal />
