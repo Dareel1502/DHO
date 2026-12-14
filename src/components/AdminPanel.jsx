@@ -48,6 +48,10 @@ export default function AdminPanel({ onExit }) {
   const [leads, setLeads] = useState([]);
   const [hiveJobs, setHiveJobs] = useState([]);
 
+  // Live background activity states for Outsearch & The Hive
+  const [hiveBusy, setHiveBusy] = useState(false);
+  const [outsearchBusy, setOutsearchBusy] = useState(false);
+
   // Client Reply Modal State (sends via pysnc15@gmail.com)
   const [replyTarget, setReplyTarget] = useState(null);
   const [replySubject, setReplySubject] = useState("");
@@ -102,6 +106,13 @@ export default function AdminPanel({ onExit }) {
       fetchDashboard(token);
     }
   }, [token]);
+
+  // Auto-sync Overview analytics whenever you return to Overview or a background scan completes
+  useEffect(() => {
+    if (token && tab === "overview") {
+      fetchDashboard(token);
+    }
+  }, [tab]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -252,7 +263,6 @@ export default function AdminPanel({ onExit }) {
     const highAlerts = leads.filter((l) => l.severity === "HIGH").length;
     const noWebsiteCount = leads.filter((l) => !l.website).length;
 
-    // The Hive Job Analytics
     const totalHiveJobs = hiveJobs.length;
     const hiveVerified = hiveJobs.filter(
       (j) => j.verdict === "VERIFIED",
@@ -275,7 +285,6 @@ export default function AdminPanel({ onExit }) {
           )
         : 0;
 
-    // Build last 7 days visitor/activity sparkline buckets
     const days = [];
     for (let i = 6; i >= 0; i--) {
       const d = new Date();
@@ -429,6 +438,8 @@ export default function AdminPanel({ onExit }) {
           id: "outsearch",
           label: "Outsearch",
           icon: Radar,
+          isRunning: outsearchBusy,
+          runningLabel: "Scraping...",
           badge: analytics.totalLeads > 0 ? analytics.totalLeads : null,
           accent: true,
         },
@@ -436,6 +447,8 @@ export default function AdminPanel({ onExit }) {
           id: "hive",
           label: "The Hive",
           icon: Briefcase,
+          isRunning: hiveBusy,
+          runningLabel: "Scanning...",
           badge: analytics.totalHiveJobs > 0 ? analytics.totalHiveJobs : null,
           accent: true,
         },
@@ -472,7 +485,6 @@ export default function AdminPanel({ onExit }) {
     <div className="min-h-screen bg-bg text-text flex flex-col lg:flex-row">
       {/* LEFT SIDEBAR NAVIGATION (Desktop) */}
       <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-line bg-surface/60 backdrop-blur-md z-30">
-        {/* Brand Header */}
         <div className="px-6 h-16 flex items-center justify-between border-b border-line">
           <button
             type="button"
@@ -515,21 +527,20 @@ export default function AdminPanel({ onExit }) {
                         {item.label}
                       </span>
 
-                      {item.tag && (
+                      {item.isRunning ? (
                         <span
-                          className={`rounded-md px-1.5 py-0.5 text-[9px] uppercase tracking-wider ${
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-medium ${
                             active
                               ? "bg-bg/20 text-bg"
-                              : "border border-line bg-bg text-faint"
+                              : "border border-accent/40 bg-accent/15 text-accent"
                           }`}
                         >
-                          {item.tag}
+                          <span className="h-1.5 w-1.5 rounded-full bg-current animate-ping" />
+                          {item.runningLabel}
                         </span>
-                      )}
-
-                      {item.badge !== undefined &&
-                        item.badge !== null &&
-                        !item.tag && (
+                      ) : (
+                        item.badge !== undefined &&
+                        item.badge !== null && (
                           <span
                             className={`rounded-full px-2 py-0.5 text-[10px] ${
                               active
@@ -539,7 +550,8 @@ export default function AdminPanel({ onExit }) {
                           >
                             {item.badge}
                           </span>
-                        )}
+                        )
+                      )}
                     </button>
                   );
                 })}
@@ -547,6 +559,26 @@ export default function AdminPanel({ onExit }) {
             </div>
           ))}
         </div>
+
+        {/* Live Engine Status Pill in Sidebar */}
+        {(hiveBusy || outsearchBusy) && (
+          <div className="mx-4 mb-3 rounded-xl border border-accent/40 bg-accent/10 p-3 font-mono text-[11px] text-accent space-y-1">
+            <div className="flex items-center gap-2 font-medium">
+              <Loader2 size={13} className="animate-spin shrink-0" />
+              <span>Active Background Tasks</span>
+            </div>
+            {hiveBusy && (
+              <p className="text-[10px] text-muted pl-5">
+                • The Hive scanning job boards...
+              </p>
+            )}
+            {outsearchBusy && (
+              <p className="text-[10px] text-muted pl-5">
+                • Outsearch scraping local leads...
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Sidebar Footer Controls */}
         <div className="p-4 border-t border-line space-y-2">
@@ -596,6 +628,12 @@ export default function AdminPanel({ onExit }) {
             <span>daryl.ocao / admin</span>
           </button>
           <div className="flex items-center gap-2">
+            {(hiveBusy || outsearchBusy) && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-accent/40 bg-accent/10 px-2.5 py-1 font-mono text-[10px] text-accent">
+                <Loader2 size={11} className="animate-spin" />
+                Running
+              </span>
+            )}
             <button
               type="button"
               onClick={() => fetchDashboard()}
@@ -621,12 +659,15 @@ export default function AdminPanel({ onExit }) {
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`shrink-0 font-mono text-xs px-3.5 py-1.5 rounded-full transition-colors ${
+              className={`shrink-0 inline-flex items-center gap-1.5 font-mono text-xs px-3.5 py-1.5 rounded-full transition-colors ${
                 tab === item.id
                   ? "bg-text text-bg font-medium"
                   : "bg-surface text-muted border border-line"
               }`}
             >
+              {item.isRunning && (
+                <span className="h-1.5 w-1.5 rounded-full bg-accent animate-ping" />
+              )}
               {item.label}
             </button>
           ))}
@@ -644,16 +685,31 @@ export default function AdminPanel({ onExit }) {
             </div>
           )}
 
-          {/* TAB 1: OUTSEARCH */}
-          {tab === "outsearch" && <OutsearchTab token={token} />}
+          {/* TAB 1: OUTSEARCH (Persistent mount: keeps running & preserves state on tab switch) */}
+          <div className={tab === "outsearch" ? "block" : "hidden"}>
+            <OutsearchTab
+              token={token}
+              onBusyChange={(busy) => {
+                setOutsearchBusy(busy);
+                if (!busy) fetchDashboard(token);
+              }}
+            />
+          </div>
 
-          {/* TAB 2: THE HIVE */}
-          {tab === "hive" && <HiveTab token={token} />}
+          {/* TAB 2: THE HIVE (Persistent mount: keeps running & preserves state on tab switch) */}
+          <div className={tab === "hive" ? "block" : "hidden"}>
+            <HiveTab
+              token={token}
+              onBusyChange={(busy) => {
+                setHiveBusy(busy);
+                if (!busy) fetchDashboard(token);
+              }}
+            />
+          </div>
 
           {/* TAB 3: OVERVIEW (Unified Analytics, Graphs & Status Report) */}
           {tab === "overview" && (
             <>
-              {/* Page Title & Live Status Report */}
               <div className="rounded-2xl border border-line bg-surface p-6 sm:p-7 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
@@ -670,16 +726,26 @@ export default function AdminPanel({ onExit }) {
                       onClick={() => setTab("outsearch")}
                       className="inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-bg px-4 py-1.5 font-mono text-xs text-accent hover:bg-accent hover:text-bg transition-colors"
                     >
-                      <Radar size={13} />
-                      Open Outsearch
+                      {outsearchBusy ? (
+                        <Loader2 size={13} className="animate-spin" />
+                      ) : (
+                        <Radar size={13} />
+                      )}
+                      {outsearchBusy
+                        ? "Outsearch Running..."
+                        : "Open Outsearch"}
                     </button>
                     <button
                       type="button"
                       onClick={() => setTab("hive")}
                       className="inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-bg px-4 py-1.5 font-mono text-xs text-accent hover:bg-accent hover:text-bg transition-colors"
                     >
-                      <Briefcase size={13} />
-                      Open The Hive
+                      {hiveBusy ? (
+                        <Loader2 size={13} className="animate-spin" />
+                      ) : (
+                        <Briefcase size={13} />
+                      )}
+                      {hiveBusy ? "The Hive Scanning..." : "Open The Hive"}
                     </button>
                   </div>
                 </div>
@@ -691,6 +757,11 @@ export default function AdminPanel({ onExit }) {
                   </p>
                   <p>
                     - <span className="text-text">Outsearch Pipeline:</span>{" "}
+                    {outsearchBusy && (
+                      <span className="text-accent font-medium">
+                        [SCRAPING IN PROGRESS]{" "}
+                      </span>
+                    )}
                     {analytics.totalLeads === 0 ? (
                       <>
                         No leads queued yet — launch a search in{" "}
@@ -728,9 +799,14 @@ export default function AdminPanel({ onExit }) {
                   </p>
                   <p>
                     - <span className="text-text">The Hive Job Swarm:</span>{" "}
+                    {hiveBusy && (
+                      <span className="text-accent font-medium">
+                        [SCANNING JOB BOARDS]{" "}
+                      </span>
+                    )}
                     {analytics.totalHiveJobs === 0 ? (
                       <>
-                        No remote roles scouted yet — deploy your BeeBots in{" "}
+                        No roles scouted yet — deploy your BeeBots in{" "}
                         <button
                           type="button"
                           onClick={() => setTab("hive")}
@@ -738,13 +814,13 @@ export default function AdminPanel({ onExit }) {
                         >
                           The Hive
                         </button>{" "}
-                        to scan 5 job archives.
+                        to scan 7 job archives.
                       </>
                     ) : (
                       <>
                         Scouted{" "}
                         <span className="text-accent">
-                          {analytics.totalHiveJobs} remote roles
+                          {analytics.totalHiveJobs} roles
                         </span>{" "}
                         ({analytics.hiveVerified} verified,{" "}
                         {analytics.hiveDrafted} pitched, {analytics.hiveApplied}{" "}
@@ -768,7 +844,7 @@ export default function AdminPanel({ onExit }) {
                 </div>
               </div>
 
-              {/* 8-Card Unified KPI Grid (Outsearch + The Hive + Traffic) */}
+              {/* 8-Card Unified KPI Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 <div className="rounded-2xl bg-surface border border-line p-5">
                   <div className="flex items-center justify-between text-muted mb-2">
@@ -880,7 +956,7 @@ export default function AdminPanel({ onExit }) {
                 </div>
               </div>
 
-              {/* ANALYTICS GRAPHS ROW (3 Charts: Traffic, Outsearch Funnel, Hive Funnel) */}
+              {/* ANALYTICS GRAPHS ROW */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {/* Graph 1: 7-Day Portfolio Traffic & Activity Chart */}
                 <div className="rounded-2xl border border-line bg-surface p-6 space-y-5">
@@ -905,7 +981,6 @@ export default function AdminPanel({ onExit }) {
                     </div>
                   </div>
 
-                  {/* Bar Chart */}
                   <div className="h-44 flex items-end justify-between gap-2 pt-4 border-b border-line pb-2">
                     {analytics.days.map((d) => {
                       const vHeight = Math.max(
@@ -942,7 +1017,7 @@ export default function AdminPanel({ onExit }) {
                   </div>
                 </div>
 
-                {/* Graph 2: Outsearch Funnel & Severity Breakdown */}
+                {/* Graph 2: Outsearch Funnel */}
                 <div className="rounded-2xl border border-line bg-surface p-6 space-y-5">
                   <div className="flex items-center justify-between">
                     <div>
@@ -984,7 +1059,6 @@ export default function AdminPanel({ onExit }) {
                     })}
                   </div>
 
-                  {/* Website Gap Pill Summary */}
                   <div className="pt-2 border-t border-line flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-muted">
                     <span>
                       No Website:{" "}
@@ -1052,7 +1126,6 @@ export default function AdminPanel({ onExit }) {
                     })}
                   </div>
 
-                  {/* Hive Legitimacy & Scam Shield Summary */}
                   <div className="pt-2 border-t border-line flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-muted">
                     <span>
                       Avg Fit:{" "}
@@ -1078,7 +1151,7 @@ export default function AdminPanel({ onExit }) {
             </>
           )}
 
-          {/* MESSAGES SECTION (Shown on Overview or Messages tab) */}
+          {/* MESSAGES SECTION */}
           {(tab === "overview" || tab === "messages") && (
             <section className="space-y-3">
               <div className="flex items-center justify-between">
@@ -1151,7 +1224,7 @@ export default function AdminPanel({ onExit }) {
             </section>
           )}
 
-          {/* CLIENT REPLY MODAL (Sends via pysnc15@gmail.com) */}
+          {/* CLIENT REPLY MODAL */}
           {replyTarget && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
               <form
@@ -1179,7 +1252,6 @@ export default function AdminPanel({ onExit }) {
                   </button>
                 </div>
 
-                {/* Original Client Message Preview */}
                 <div className="rounded-xl border border-line bg-bg/80 p-3.5 font-mono text-xs text-muted max-h-28 overflow-y-auto">
                   <span className="text-[10px] uppercase text-faint block mb-1">
                     Client wrote:
@@ -1245,7 +1317,7 @@ export default function AdminPanel({ onExit }) {
             </div>
           )}
 
-          {/* VISITORS & ACTIVITY LOGS (Shown on Overview, Visitors, or Activity tabs) */}
+          {/* VISITORS & ACTIVITY LOGS */}
           {(tab === "overview" || tab === "visitors" || tab === "activity") && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {(tab === "overview" || tab === "visitors") && (

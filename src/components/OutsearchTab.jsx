@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 
 const PIPELINE_STAGES = [
   { id: "all", label: "All Leads" },
@@ -15,7 +15,7 @@ const SEVERITY_STYLES = {
   MEDIUM: "border-line bg-bg text-muted",
 };
 
-export default function OutsearchTab({ token }) {
+export default function OutsearchTab({ token, onBusyChange }) {
   const [query, setQuery] = useState("");
   const [location, setLocation] = useState("");
   const [maxResults, setMaxResults] = useState(15);
@@ -30,6 +30,8 @@ export default function OutsearchTab({ token }) {
   const [subjectInput, setSubjectInput] = useState("");
   const [bodyInput, setBodyInput] = useState("");
   const [sending, setSending] = useState(false);
+
+  const scrapeTimerRef = useRef(null);
 
   const authHeaders = {
     "Content-Type": "application/json",
@@ -48,6 +50,9 @@ export default function OutsearchTab({ token }) {
 
   useEffect(() => {
     if (token) fetchLeads();
+    return () => {
+      if (scrapeTimerRef.current) clearTimeout(scrapeTimerRef.current);
+    };
   }, [token]);
 
   async function handleApifySearch(e) {
@@ -55,6 +60,7 @@ export default function OutsearchTab({ token }) {
     if (!query.trim() || !location.trim()) return;
     setSearching(true);
     setBanner("");
+    onBusyChange?.(true);
 
     try {
       const res = await fetch("/api/leads/search", {
@@ -65,9 +71,15 @@ export default function OutsearchTab({ token }) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Search failed");
       setBanner(data.message);
-      setTimeout(fetchLeads, 35000);
+
+      if (scrapeTimerRef.current) clearTimeout(scrapeTimerRef.current);
+      scrapeTimerRef.current = setTimeout(async () => {
+        await fetchLeads();
+        onBusyChange?.(false);
+      }, 35000);
     } catch (err) {
       setBanner(`Error: ${err.message}`);
+      onBusyChange?.(false);
     } finally {
       setSearching(false);
     }

@@ -197,7 +197,7 @@ function BeeBotAvatar({ role, active, label, task }) {
   );
 }
 
-export default function HiveTab({ token }) {
+export default function HiveTab({ token, onBusyChange }) {
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -229,6 +229,11 @@ export default function HiveTab({ token }) {
   const [checkingReplies, setCheckingReplies] = useState(false);
   const [replyCompanyInput, setReplyCompanyInput] = useState("");
   const [replySnippetInput, setReplySnippetInput] = useState("");
+
+  // Notify AdminPanel whenever any BeeBot is running in the background
+  useEffect(() => {
+    onBusyChange?.(scouting || writing || checkingReplies);
+  }, [scouting, writing, checkingReplies, onBusyChange]);
 
   const fetchJobs = async () => {
     setLoading(true);
