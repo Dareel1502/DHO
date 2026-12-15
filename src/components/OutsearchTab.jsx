@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef } from "react";
-import { Trash2, RotateCcw } from "lucide-react";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { Trash2, RotateCcw, Loader2 } from "lucide-react";
 
 const PIPELINE_STAGES = [
   { id: "all", label: "All Leads" },
@@ -27,6 +27,7 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
   const [leads, setLeads] = useState([]);
   const [trashedLeads, setTrashedLeads] = useState([]);
   const [loadingLeads, setLoadingLeads] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [stageFilter, setStageFilter] = useState("all");
   const [selectedLead, setSelectedLead] = useState(null);
   const [emailInput, setEmailInput] = useState("");
@@ -34,65 +35,101 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
   const [bodyInput, setBodyInput] = useState("");
   const [sending, setSending] = useState(false);
 
-  const scrapeTimerRef = useRef(null);
+  const pollIntervalRef = useRef(null);
+  const pollTimeoutRef = useRef(null);
+  const leadsCountRef = useRef(0);
 
-  const authHeaders = {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${token}`,
-  };
+  const stopPolling = useCallback(() => {
+    if (pollIntervalRef.current) {
+      clearInterval(pollIntervalRef.current);
+      pollIntervalRef.current = null;
+    }
+    if (pollTimeoutRef.current) {
+      clearTimeout(pollTimeoutRef.current);
+      pollTimeoutRef.current = null;
+    }
+  }, []);
 
   // Keep AdminPanel's active Outsearch count & Overview analytics in sync
   useEffect(() => {
-    onLeadsChange?.(leads.filter((l) => !l.deletedAt && !l.deleted_at));
+    const active = leads.filter((l) => !l.deletedAt && !l.deleted_at);
+    leadsCountRef.current = active.length;
+    onLeadsChange?.(active);
   }, [leads, onLeadsChange]);
 
-  async function fetchLeads() {
-    try {
-      const [activeRes, trashRes] = await Promise.all([
-        fetch("/api/leads", { headers: authHeaders }),
-        fetch("/api/leads?trash=1", { headers: authHeaders }),
-      ]);
+  const fetchLeads = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!token) return null;
+      if (!silent) setRefreshing(true);
 
-      if (activeRes.ok) {
-        const activeData = await activeRes.json();
-        if (activeData.leads) setLeads(activeData.leads);
-      } else {
-        const errText = await activeRes.text();
-        setBanner(
-          `Leads API error (${activeRes.status}): ${errText.slice(0, 120)}`,
-        );
-      }
+      const headers = {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      };
 
-      if (trashRes.ok) {
-        const trashData = await trashRes.json();
-        if (trashData.leads) setTrashedLeads(trashData.leads);
+      try {
+        const [activeRes, trashRes] = await Promise.all([
+          fetch("/api/leads", { headers }),
+          fetch("/api/leads?trash=1", { headers }),
+        ]);
+
+        let latestActive = null;
+
+        if (activeRes.ok) {
+          const activeData = await activeRes.json();
+          if (Array.isArray(activeData.leads)) {
+            latestActive = activeData.leads;
+            setLeads(activeData.leads);
+          }
+        } else if (!silent) {
+          const errText = await activeRes.text();
+          setBanner(
+            `Leads API error (${activeRes.status}): ${errText.slice(0, 120)}`,
+          );
+        }
+
+        if (trashRes.ok) {
+          const trashData = await trashRes.json();
+          if (Array.isArray(trashData.leads)) {
+            setTrashedLeads(trashData.leads);
+          }
+        }
+
+        return latestActive;
+      } catch (err) {
+        if (!silent) setBanner(`Network error: ${err.message}`);
+        return null;
+      } finally {
+        setLoadingLeads(false);
+        if (!silent) setRefreshing(false);
       }
-    } catch (err) {
-      setBanner(`Network error: ${err.message}`);
-    } finally {
-      setLoadingLeads(false);
-    }
-  }
+    },
+    [token],
+  );
 
   useEffect(() => {
     if (token) fetchLeads();
-    return () => {
-      if (scrapeTimerRef.current) clearTimeout(scrapeTimerRef.current);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token]);
+    return () => stopPolling();
+  }, [token, fetchLeads, stopPolling]);
 
   async function handleApifySearch(e) {
     e.preventDefault();
-    if (!query.trim() || !location.trim()) return;
+    if (!query.trim() || !location.trim() || searching) return;
+
+    stopPolling();
+    const baselineCount = leadsCountRef.current;
+
     setSearching(true);
-    setBanner("");
+    setBanner("Launching Apify Google Maps scraper & AI audit...");
     onBusyChange?.(true);
 
     try {
       const res = await fetch("/api/leads/search", {
         method: "POST",
-        headers: authHeaders,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({ query, location, maxResults }),
       });
       const text = await res.text();
@@ -103,18 +140,81 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
         throw new Error(text.slice(0, 140) || "Search failed");
       }
       if (!res.ok) throw new Error(data.error || "Search failed");
-      setBanner(data.message);
 
-      if (scrapeTimerRef.current) clearTimeout(scrapeTimerRef.current);
-      scrapeTimerRef.current = setTimeout(async () => {
-        await fetchLeads();
+      // Immediately refresh once in case /api/leads/search completed synchronously
+      const immediateLeads = await fetchLeads({ silent: true });
+      const immediateActiveCount = Array.isArray(immediateLeads)
+        ? immediateLeads.filter((l) => !l.deletedAt && !l.deleted_at).length
+        : baselineCount;
+
+      if (immediateActiveCount > baselineCount) {
+        const added = immediateActiveCount - baselineCount;
+        setBanner(
+          `Found & audited ${added} new ${added === 1 ? "lead" : "leads"}!`,
+        );
+        setSearching(false);
         onBusyChange?.(false);
-      }, 45000);
+        return;
+      }
+
+      // Otherwise Apify is running asynchronously in the background:
+      // Poll every 4s and auto-populate leads the moment they land in Supabase
+      setBanner(
+        data.message ||
+          "Scraping Google Maps & running AI website audits — new leads will appear automatically...",
+      );
+
+      let stableTicksAfterNew = 0;
+      let lastObservedCount = immediateActiveCount;
+
+      pollIntervalRef.current = setInterval(async () => {
+        const polled = await fetchLeads({ silent: true });
+        if (!Array.isArray(polled)) return;
+
+        const currentCount = polled.filter(
+          (l) => !l.deletedAt && !l.deleted_at,
+        ).length;
+
+        if (currentCount > baselineCount) {
+          const added = currentCount - baselineCount;
+          setBanner(
+            `Found & audited ${added} new ${added === 1 ? "lead" : "leads"} — pipeline updated automatically.`,
+          );
+
+          // Wait 1 extra tick after count stops increasing so any remaining batch rows finish inserting
+          if (currentCount === lastObservedCount) {
+            stableTicksAfterNew += 1;
+          } else {
+            stableTicksAfterNew = 0;
+          }
+
+          if (stableTicksAfterNew >= 1) {
+            stopPolling();
+            setSearching(false);
+            onBusyChange?.(false);
+          }
+        }
+
+        lastObservedCount = currentCount;
+      }, 4000);
+
+      // Hard safety ceiling (90s) so UI never stays stuck if Apify returns 0 matches
+      pollTimeoutRef.current = setTimeout(async () => {
+        stopPolling();
+        await fetchLeads({ silent: true });
+        setSearching(false);
+        onBusyChange?.(false);
+        setBanner((prev) =>
+          prev.includes("Found & audited")
+            ? prev
+            : "Scrape finished. Pipeline is up to date.",
+        );
+      }, 90000);
     } catch (err) {
+      stopPolling();
       setBanner(`Error: ${err.message}`);
-      onBusyChange?.(false);
-    } finally {
       setSearching(false);
+      onBusyChange?.(false);
     }
   }
 
@@ -131,7 +231,10 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
     try {
       const res = await fetch("/api/leads/send-email", {
         method: "POST",
-        headers: authHeaders,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({
           id: selectedLead.id,
           toEmail: emailInput.trim(),
@@ -147,7 +250,7 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
         `Email sent via darylhans22@gmail.com to ${emailInput}! Status updated to "${data.status}".`,
       );
       setSelectedLead(null);
-      await fetchLeads();
+      await fetchLeads({ silent: true });
     } catch (err) {
       setBanner(`Send Error: ${err.message}`);
     } finally {
@@ -156,12 +259,18 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
   }
 
   async function handleStatusChange(id, newStatus) {
+    setLeads((prev) =>
+      prev.map((l) => (l.id === id ? { ...l, status: newStatus } : l)),
+    );
     await fetch("/api/leads", {
       method: "PATCH",
-      headers: authHeaders,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
       body: JSON.stringify({ id, status: newStatus }),
     });
-    fetchLeads();
+    fetchLeads({ silent: true });
   }
 
   async function handleDeleteLead(lead, permanent = false) {
@@ -182,12 +291,15 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
       `/api/leads?id=${encodeURIComponent(lead.id)}${permanent ? "&permanent=1" : ""}`,
       {
         method: "DELETE",
-        headers: authHeaders,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({ id: lead.id, permanent }),
       },
     );
     if (!res.ok) {
-      await fetchLeads();
+      await fetchLeads({ silent: true });
       setBanner("Could not delete lead. Check Supabase deleted_at column.");
       return;
     }
@@ -211,11 +323,14 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
 
     const res = await fetch("/api/leads", {
       method: "PATCH",
-      headers: authHeaders,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
       body: JSON.stringify({ id: lead.id, restore: true }),
     });
     if (!res.ok) {
-      await fetchLeads();
+      await fetchLeads({ silent: true });
       return;
     }
     setBanner(`Restored "${lead.name}" back to your pipeline.`);
@@ -250,10 +365,18 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
           </div>
           <button
             type="button"
-            onClick={fetchLeads}
-            className="self-start sm:self-auto rounded-full border border-line bg-bg px-4 py-1.5 font-mono text-xs text-muted hover:border-accent hover:text-accent transition"
+            disabled={refreshing}
+            onClick={() => fetchLeads()}
+            className="self-start sm:self-auto inline-flex items-center gap-1.5 rounded-full border border-line bg-bg px-4 py-1.5 font-mono text-xs text-muted hover:border-accent hover:text-accent disabled:opacity-60 transition"
           >
-            ↻ Refresh Pipeline
+            <span
+              className={
+                refreshing ? "inline-block animate-spin text-accent" : ""
+              }
+            >
+              ↻
+            </span>
+            <span>{refreshing ? "Refreshing..." : "Refresh Pipeline"}</span>
           </button>
         </div>
 
@@ -266,14 +389,16 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
             placeholder="Niche (e.g. Roofing contractor, Plumber)"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="rounded-xl border border-line bg-bg px-4 py-2.5 font-mono text-xs text-text placeholder:text-faint focus:border-accent focus:outline-none"
+            disabled={searching}
+            className="rounded-xl border border-line bg-bg px-4 py-2.5 font-mono text-xs text-text placeholder:text-faint focus:border-accent focus:outline-none disabled:opacity-60"
           />
           <input
             type="text"
             placeholder="Location (e.g. Birmingham, AL)"
             value={location}
             onChange={(e) => setLocation(e.target.value)}
-            className="rounded-xl border border-line bg-bg px-4 py-2.5 font-mono text-xs text-text placeholder:text-faint focus:border-accent focus:outline-none"
+            disabled={searching}
+            className="rounded-xl border border-line bg-bg px-4 py-2.5 font-mono text-xs text-text placeholder:text-faint focus:border-accent focus:outline-none disabled:opacity-60"
           />
           <input
             type="number"
@@ -281,21 +406,32 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
             max={50}
             value={maxResults}
             onChange={(e) => setMaxResults(e.target.value)}
+            disabled={searching}
             title="Max places to scrape"
-            className="rounded-xl border border-line bg-bg px-3 py-2.5 font-mono text-xs text-text focus:border-accent focus:outline-none"
+            className="rounded-xl border border-line bg-bg px-3 py-2.5 font-mono text-xs text-text focus:border-accent focus:outline-none disabled:opacity-60"
           />
           <button
             type="submit"
-            disabled={searching}
-            className="rounded-xl bg-text text-bg px-5 py-2.5 font-mono text-xs font-medium hover:bg-accent disabled:opacity-50 transition"
+            disabled={searching || !query.trim() || !location.trim()}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-text text-bg px-5 py-2.5 font-mono text-xs font-medium hover:bg-accent disabled:opacity-60 transition min-w-[130px]"
           >
-            {searching ? "Scraping..." : "Find Leads"}
+            {searching ? (
+              <>
+                <Loader2 size={14} className="animate-spin shrink-0" />
+                <span>Finding Leads...</span>
+              </>
+            ) : (
+              <span>Find Leads</span>
+            )}
           </button>
         </form>
 
         {banner && (
-          <div className="mt-4 rounded-xl border border-accent/40 bg-bg px-4 py-2.5 font-mono text-xs text-accent">
-            {banner}
+          <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-accent/40 bg-bg px-4 py-2.5 font-mono text-xs text-accent">
+            {searching && (
+              <Loader2 size={13} className="animate-spin shrink-0" />
+            )}
+            <span>{banner}</span>
           </div>
         )}
       </div>

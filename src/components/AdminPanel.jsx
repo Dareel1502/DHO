@@ -62,6 +62,8 @@ export default function AdminPanel({ onExit }) {
   const [replyNotice, setReplyNotice] = useState("");
 
   const fetchingRef = useRef(false);
+  const prevOutsearchBusyRef = useRef(false);
+  const prevHiveBusyRef = useRef(false);
 
   useEffect(() => {
     setVisitedTabs((prev) => (prev[tab] ? prev : { ...prev, [tab]: true }));
@@ -141,30 +143,27 @@ export default function AdminPanel({ onExit }) {
     }
   }, [token, tab, fetchDashboard]);
 
-  // Stable callbacks so HiveTab & OutsearchTab never trigger infinite re-render loops
-  const handleOutsearchBusyChange = useCallback(
-    (busy) => {
-      setOutsearchBusy((prev) => {
-        if (prev && !busy) {
-          fetchDashboard(token);
-        }
-        return busy;
-      });
-    },
-    [fetchDashboard, token],
-  );
+  // Pure state setters so child tabs never trigger side effects inside setState updaters
+  const handleOutsearchBusyChange = useCallback((busy) => {
+    setOutsearchBusy(Boolean(busy));
+  }, []);
 
-  const handleHiveBusyChange = useCallback(
-    (busy) => {
-      setHiveBusy((prev) => {
-        if (prev && !busy) {
-          fetchDashboard(token);
-        }
-        return busy;
-      });
-    },
-    [fetchDashboard, token],
-  );
+  const handleHiveBusyChange = useCallback((busy) => {
+    setHiveBusy(Boolean(busy));
+  }, []);
+
+  // Refresh telemetry cleanly once after a background scrape/scan completes while on Overview
+  useEffect(() => {
+    const outsearchFinished = prevOutsearchBusyRef.current && !outsearchBusy;
+    const hiveFinished = prevHiveBusyRef.current && !hiveBusy;
+
+    prevOutsearchBusyRef.current = outsearchBusy;
+    prevHiveBusyRef.current = hiveBusy;
+
+    if ((outsearchFinished || hiveFinished) && token && tab === "overview") {
+      fetchDashboard(token);
+    }
+  }, [outsearchBusy, hiveBusy, token, tab, fetchDashboard]);
 
   // Live active list callbacks from child tabs (keeps sidebar badges & Overview in sync)
   const handleOutsearchLeadsChange = useCallback((activeLeads) => {
@@ -665,14 +664,14 @@ export default function AdminPanel({ onExit }) {
           <button
             type="button"
             onClick={() => fetchDashboard()}
-            disabled={loadingData}
-            className="w-full inline-flex items-center justify-center gap-2 font-mono text-xs px-3 py-2 rounded-xl bg-bg border border-line text-text hover:border-accent transition-colors"
+            disabled={loadingData || outsearchBusy || hiveBusy}
+            className="w-full h-9 inline-flex items-center justify-center gap-2 font-mono text-xs px-3 rounded-xl bg-bg border border-line text-text hover:border-accent disabled:opacity-60 transition-colors"
           >
             <RefreshCw
               size={13}
-              className={loadingData ? "animate-spin text-accent" : ""}
+              className={`shrink-0 ${loadingData ? "animate-spin text-accent" : ""}`}
             />
-            {loadingData ? "Syncing..." : "Sync All Data"}
+            <span>{loadingData ? "Syncing..." : "Sync All Data"}</span>
           </button>
 
           <div className="grid grid-cols-2 gap-2">
@@ -717,7 +716,8 @@ export default function AdminPanel({ onExit }) {
             <button
               type="button"
               onClick={() => fetchDashboard()}
-              className="p-2 rounded-lg border border-line bg-surface text-text"
+              disabled={loadingData || outsearchBusy || hiveBusy}
+              className="p-2 rounded-lg border border-line bg-surface text-text disabled:opacity-60"
             >
               <RefreshCw
                 size={13}
