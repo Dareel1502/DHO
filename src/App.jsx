@@ -94,7 +94,7 @@ export default function App() {
         </div>
       </div>
       <ContactModal />
-      <AIChat />
+
       <PortfolioBot />
     </ContactModalProvider>
   );

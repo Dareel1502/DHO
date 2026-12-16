@@ -1,4 +1,12 @@
-import { ArrowDownRight, Calendar, Sparkles } from "lucide-react";
+import {
+  ArrowDownRight,
+  Calendar,
+  Sparkles,
+  Terminal,
+  CheckCircle2,
+  Cpu,
+  Globe,
+} from "lucide-react";
 import { profile, capabilities } from "../content";
 import { useContactModal } from "../context/ContactModalContext";
 
@@ -8,108 +16,170 @@ export default function Hero() {
   return (
     <section
       id="top"
-      className="relative overflow-hidden border-b border-line/60"
+      className="relative overflow-hidden border-b border-line/70 w-full"
     >
-      {/* Hero-Only Architectural Grid with Radial Edge Fade */}
+      {/* Full-Bleed Architectural Grid */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 -z-10"
         style={{
           backgroundImage: `
-            linear-gradient(to right, rgba(128, 128, 128, 0.09) 1px, transparent 1px),
-            linear-gradient(to bottom, rgba(128, 128, 128, 0.09) 1px, transparent 1px)
+            linear-gradient(to right, rgba(128, 128, 128, 0.08) 1px, transparent 1px),
+            linear-gradient(to bottom, rgba(128, 128, 128, 0.08) 1px, transparent 1px)
           `,
-          backgroundSize: "48px 48px",
+          backgroundSize: "56px 56px",
           maskImage:
-            "radial-gradient(ellipse 80% 70% at 50% 40%, #000 45%, transparent 100%)",
+            "radial-gradient(ellipse 95% 85% at 50% 45%, #000 55%, transparent 100%)",
           WebkitMaskImage:
-            "radial-gradient(ellipse 80% 70% at 50% 40%, #000 45%, transparent 100%)",
+            "radial-gradient(ellipse 95% 85% at 50% 45%, #000 55%, transparent 100%)",
         }}
       />
 
-      {/* Subtle Ambient Accent & Depth Gradients (Hero-Only) */}
+      {/* Wide Ambient Glows */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-32 left-1/4 -z-10 h-96 w-96 -translate-x-1/2 rounded-full bg-accent/10 blur-[120px]"
+        className="pointer-events-none absolute -top-32 left-1/4 -z-10 h-[28rem] w-[28rem] -translate-x-1/2 rounded-full bg-accent/10 blur-[140px]"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute top-1/3 right-0 -z-10 h-80 w-80 rounded-full bg-accent/5 blur-[110px]"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-28 bg-gradient-to-t from-bg to-transparent"
+        className="pointer-events-none absolute bottom-0 right-12 -z-10 h-96 w-96 rounded-full bg-accent/5 blur-[120px]"
       />
 
-      {/* Main Hero Content */}
-      <div className="max-w-content mx-auto px-6 pt-28 pb-20 sm:pt-36 sm:pb-28">
-        {/* Availability & Role Badge (Bot Camouflage Anchor) */}
-        <div
-          data-bot-spawn
-          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface/80 backdrop-blur-sm border border-line mb-7"
-        >
-          <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-75" />
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-accent" />
-          </span>
-          <span className="font-mono text-xs text-muted">{profile.role}</span>
-        </div>
-
-        {/* Name & Headline */}
-        <p className="font-mono text-xs uppercase tracking-widest text-accent mb-3">
-          {profile.name} · {profile.tagline}
-        </p>
-
-        <h1 className="font-display font-medium text-3xl sm:text-5xl lg:text-[3.25rem] text-text tracking-tight leading-[1.12] max-w-3xl mb-6">
-          {profile.headline}
-        </h1>
-
-        <p className="text-muted text-base sm:text-lg leading-relaxed max-w-2xl mb-8">
-          {profile.focus}
-        </p>
-
-        {/* Capability Pills */}
-        <ul className="flex flex-wrap gap-2 mb-10">
-          {capabilities.map((cap) => (
-            <li
-              key={cap}
-              className="font-mono text-xs text-muted bg-surface/75 backdrop-blur-sm border border-line rounded-full px-3.5 py-1.5"
+      <div className="w-full max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-16 pt-28 pb-20 sm:pt-36 sm:pb-28">
+        <div className="grid lg:grid-cols-12 gap-10 xl:gap-14 items-center">
+          {/* Left Column: 7 cols */}
+          <div className="lg:col-span-7">
+            <div
+              data-bot-spawn
+              className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-surface/90 backdrop-blur-sm border border-line mb-7"
             >
-              {cap}
-            </li>
-          ))}
-        </ul>
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-accent" />
+              </span>
+              <span className="font-mono text-xs text-muted">
+                {profile.role}
+              </span>
+            </div>
 
-        {/* Primary & Secondary Action Buttons */}
-        <div className="flex flex-wrap items-center gap-3">
-          <a
-            href="#work"
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-text text-bg font-medium text-sm hover:bg-accent transition-colors"
-          >
-            <Sparkles size={15} />
-            Explore Projects
-          </a>
+            <p className="font-mono text-xs uppercase tracking-widest text-accent mb-3">
+              {profile.name} · {profile.tagline}
+            </p>
 
-          <button
-            type="button"
-            onClick={openContactModal}
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-surface/85 backdrop-blur-sm border border-line text-text font-medium text-sm hover:border-accent hover:text-accent transition-colors"
-          >
-            Get in Touch
-            <ArrowDownRight size={16} />
-          </button>
+            <h1 className="font-display font-medium text-3xl sm:text-5xl xl:text-[3.6rem] text-text tracking-tight leading-[1.08] mb-6">
+              {profile.headline}
+            </h1>
 
-          {profile.calendlyUrl && (
-            <a
-              href={profile.calendlyUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-full border border-line text-muted text-sm hover:border-accent hover:text-accent transition-colors"
-            >
-              <Calendar size={15} />
-              Book a Call
-            </a>
-          )}
+            <p className="text-muted text-base sm:text-lg leading-relaxed max-w-3xl mb-8">
+              {profile.focus}
+            </p>
+
+            <ul className="flex flex-wrap gap-2 mb-10">
+              {capabilities.map((cap) => (
+                <li
+                  key={cap}
+                  className="font-mono text-xs text-muted bg-surface/80 backdrop-blur-sm border border-line rounded-full px-4 py-1.5 hover:border-accent/50 hover:text-text transition-colors"
+                >
+                  {cap}
+                </li>
+              ))}
+            </ul>
+
+            <div className="flex flex-wrap items-center gap-3.5">
+              <a
+                href="#work"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-text text-bg font-medium text-sm hover:bg-accent transition-colors"
+              >
+                <Sparkles size={15} />
+                Explore Projects
+              </a>
+
+              <button
+                type="button"
+                onClick={openContactModal}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-surface/90 backdrop-blur-sm border border-line text-text font-medium text-sm hover:border-accent hover:text-accent transition-colors"
+              >
+                Get in Touch
+                <ArrowDownRight size={16} />
+              </button>
+
+              {profile.calendlyUrl && (
+                <a
+                  href={profile.calendlyUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-full border border-line text-muted text-sm hover:border-accent hover:text-accent transition-colors"
+                >
+                  <Calendar size={15} />
+                  Book a Call
+                </a>
+              )}
+            </div>
+          </div>
+
+          {/* Right Column: 5 cols */}
+          <div className="lg:col-span-5">
+            <div className="rounded-2xl bg-surface/85 backdrop-blur-md border border-line p-6 sm:p-7 shadow-2xl shadow-black/40 space-y-5">
+              <div className="flex items-center justify-between border-b border-line pb-4">
+                <div className="flex items-center gap-2 font-mono text-xs text-text">
+                  <Terminal size={14} className="text-accent" />
+                  <span>SYSTEM_ARCHITECTURE.SPEC</span>
+                </div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/10 border border-accent/30 px-2.5 py-0.5 font-mono text-[10px] text-accent">
+                  AVAILABLE FOR BUILDS
+                </span>
+              </div>
+
+              <div className="space-y-3.5">
+                <div className="rounded-xl bg-bg/90 border border-line p-4 flex items-start gap-3.5">
+                  <Globe size={17} className="text-accent shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-mono text-xs text-text font-medium">
+                      01 · Programmatic Local SEO & Web UI
+                    </p>
+                    <p className="font-mono text-[11px] text-muted mt-1 leading-relaxed">
+                      Multi-city landing architectures, JSON-LD schema,
+                      sub-second LCP.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-bg/90 border border-line p-4 flex items-start gap-3.5">
+                  <Cpu size={17} className="text-accent shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-mono text-xs text-text font-medium">
+                      02 · Inbound Webhooks & GHL Pipelines
+                    </p>
+                    <p className="font-mono text-[11px] text-muted mt-1 leading-relaxed">
+                      Automated lead routing, AI qualification, and instant
+                      SMS/email nurture.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-bg/90 border border-line p-4 flex items-start gap-3.5">
+                  <CheckCircle2
+                    size={17}
+                    className="text-accent shrink-0 mt-0.5"
+                  />
+                  <div>
+                    <p className="font-mono text-xs text-text font-medium">
+                      03 · Carrier-Compliant A2P 10DLC & DNS
+                    </p>
+                    <p className="font-mono text-[11px] text-muted mt-1 leading-relaxed">
+                      Zero-downtime Cloudflare migrations & verified SMS opt-in
+                      compliance.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-line flex items-center justify-between font-mono text-[11px] text-faint">
+                <span>STACK: REACT · GHL · MAKE · N8N</span>
+                <span className="text-accent">LATENCY &lt; 40s LAUNCH</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>

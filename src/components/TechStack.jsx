@@ -139,34 +139,35 @@ const TECH_GROUPS = [
 
 export default function TechStack() {
   return (
-    <div className="max-w-4xl mx-auto px-6 pb-24 -mt-8">
-      {/* Matches your 01 / 02 / 03 Service cards as card 04 */}
-      <div className="rounded-2xl border border-white/[0.08] bg-[#111111]/90 p-7 sm:p-9 transition-colors duration-300 hover:border-amber-500/35">
-        <div className="flex items-start gap-4">
-          {/* Numbered warm-amber badge matching 01, 02, 03 */}
-          <span className="mt-1 inline-flex shrink-0 items-center justify-center rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 font-mono text-xs font-medium text-amber-400">
+    <div className="w-full max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-16 pb-20 sm:pb-28">
+      <div className="rounded-2xl border border-line bg-surface/65 p-6 sm:p-8 transition-colors duration-300 hover:border-accent/50">
+        <div className="flex flex-col sm:flex-row sm:items-start gap-4">
+          <span className="inline-flex w-fit shrink-0 items-center justify-center rounded-lg border border-accent/25 bg-accent/10 px-2.5 py-1 font-mono text-xs font-medium text-accent">
             04
           </span>
 
           <div className="w-full">
-            {/* Serif title matching "Full-Stack Web Development & UI Architecture" */}
-            <h3 className="font-serif text-xl sm:text-2xl font-semibold text-white tracking-tight">
-              Core Tech Stack & Ecosystem
-            </h3>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <h3 className="font-display text-lg sm:text-xl text-text">
+                Core Tech Stack & Ecosystem
+              </h3>
+              <span className="font-mono text-[10px] uppercase tracking-wider text-faint">
+                PRODUCTION TOOLKIT
+              </span>
+            </div>
 
-            {/* Monospace description matching your Service card copy */}
-            <p className="mt-2.5 font-mono text-xs sm:text-sm leading-relaxed text-neutral-400">
+            <p className="mt-2 text-sm leading-relaxed text-muted max-w-4xl">
               {about.stackIntro}
             </p>
 
-            {/* Categorized pill rows matching your Service tag pills */}
-            <div className="mt-6 space-y-4 border-t border-white/[0.07] pt-6">
+            {/* 2x2 Wide Bento Grid for Stack Categories */}
+            <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-4 border-t border-line/70 pt-6">
               {TECH_GROUPS.map((group) => (
                 <div
                   key={group.category}
-                  className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4"
+                  className="rounded-xl border border-line/70 bg-bg/50 p-4 space-y-3"
                 >
-                  <span className="w-40 shrink-0 font-mono text-[11px] uppercase tracking-wider text-amber-400/80">
+                  <span className="block font-mono text-[11px] uppercase tracking-wider text-accent">
                     {group.category}
                   </span>
 
@@ -174,7 +175,7 @@ export default function TechStack() {
                     {group.items.map((tech) => (
                       <div
                         key={tech.name}
-                        className="group inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.02] px-3.5 py-1.5 transition-all duration-300 hover:border-amber-500/45 hover:bg-amber-500/[0.06]"
+                        className="group inline-flex items-center gap-2 rounded-full border border-line bg-surface/80 px-3.5 py-1.5 transition-all duration-300 hover:border-accent/50 hover:bg-surface"
                       >
                         {tech.customIcon ? (
                           tech.customIcon
@@ -183,10 +184,10 @@ export default function TechStack() {
                             src={tech.icon}
                             alt={tech.name}
                             loading="lazy"
-                            className="h-4 w-4 object-contain grayscale contrast-125 brightness-75 opacity-70 transition-all duration-300 group-hover:grayscale-0 group-hover:contrast-100 group-hover:brightness-100 group-hover:opacity-100 group-hover:scale-110"
+                            className="h-4 w-4 object-contain grayscale contrast-125 brightness-75 opacity-75 transition-all duration-300 group-hover:grayscale-0 group-hover:contrast-100 group-hover:brightness-100 group-hover:opacity-100 group-hover:scale-110"
                           />
                         )}
-                        <span className="font-mono text-xs text-neutral-400 transition-colors duration-300 group-hover:text-white">
+                        <span className="font-mono text-xs text-muted transition-colors duration-300 group-hover:text-text">
                           {tech.name}
                         </span>
                       </div>

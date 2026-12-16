@@ -7,17 +7,25 @@ export default function Stats() {
   return (
     <section
       ref={ref}
-      className="reveal max-w-content mx-auto px-6 pb-20 sm:pb-28"
+      className="reveal w-full max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-16 py-12 sm:py-16"
     >
-      <div className="grid grid-cols-3 gap-6 border-t border-b border-line py-8">
-        {stats.map((stat) => (
-          <div key={stat.label} className="text-center">
-            <p className="font-display text-3xl sm:text-4xl text-text">
-              {stat.value}
-            </p>
-            <p className="font-mono text-[0.65rem] sm:text-xs text-faint tracking-wide uppercase mt-1">
-              {stat.label}
-            </p>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+        {stats.map((stat, idx) => (
+          <div
+            key={stat.label}
+            className="rounded-2xl bg-surface/60 border border-line p-6 sm:p-7 flex items-center justify-between hover:border-accent/50 transition-colors"
+          >
+            <div>
+              <p className="font-display text-3xl sm:text-4xl xl:text-5xl text-text tracking-tight">
+                {stat.value}
+              </p>
+              <p className="font-mono text-xs text-muted uppercase tracking-wider mt-1.5">
+                {stat.label}
+              </p>
+            </div>
+            <span className="font-mono text-xs text-faint border border-line bg-bg/80 rounded-lg px-3 py-1">
+              0{idx + 1}
+            </span>
           </div>
         ))}
       </div>
