@@ -1,16 +1,25 @@
 import nodemailer from "nodemailer";
 import { supabase, requireAdmin } from "../_supabase.js";
 
-async function generateFollowUpEmail(lead) {
+const BLOCKED_PLACEHOLDERS = [
+  "mymail@mailservice.com",
+  "example.com",
+  "domain.com",
+  "email.com",
+  "sentry.io",
+  "wixpress.com",
+];
+
+async function generateFollowUpEmail(lead, portfolioUrl) {
   const apiKey = (process.env.GEMINI_API_KEY || "").trim();
   const fallbackSubject = `Re: ${lead.draft_subject}`;
-  const fallbackBody = `Hi ${lead.name} team,\n\nJust floating this back to the top of your inbox in case last week was busy. I'd still love to share a quick homepage concept tailored for ${lead.name} to help capture more local ${lead.category} leads.\n\nNo pressure at all — just reply "yes" if you'd like me to send the preview link over.\n\nBest,\nDaryl Hans Ocao\nhttps://portfolio-darylhs.vercel.app`;
+  const fallbackBody = `Hi ${lead.name} team,\n\nJust floating this back to the top of your inbox in case last week was busy. I'd still love to share a quick homepage concept tailored for ${lead.name} to help capture more local ${lead.category} leads.\n\nNo pressure at all — just reply "yes" if you'd like me to send the preview link over.\n\nBest,\nDaryl Hans Ocao\n${portfolioUrl}`;
 
   if (!apiKey) return { subject: fallbackSubject, body: fallbackBody };
 
   try {
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${encodeURIComponent(
         apiKey,
       )}`,
       {
@@ -59,12 +68,27 @@ export default async function handler(req, res) {
       .json({ error: "Lead ID and recipient email are required." });
   }
 
-  const gmailUser = process.env.GMAIL_USER || "darylhans22@gmail.com";
-  const gmailPass = process.env.GMAIL_APP_PASSWORD;
-  if (!gmailPass) {
+  const cleanToEmail = String(toEmail).trim();
+  if (
+    BLOCKED_PLACEHOLDERS.some((bad) => cleanToEmail.toLowerCase().includes(bad))
+  ) {
     return res
-      .status(500)
-      .json({ error: "Missing GMAIL_APP_PASSWORD in Vercel." });
+      .status(400)
+      .json({ error: "Invalid or placeholder recipient email." });
+  }
+
+  const gmailUser = (process.env.GMAIL_USER || "").trim();
+  const gmailPass = (process.env.GMAIL_APP_PASSWORD || "").replace(/\s+/g, "");
+  const portfolioUrl = (
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    process.env.VITE_SITE_URL ||
+    "https://portfolio-darylhs.vercel.app"
+  ).trim();
+
+  if (!gmailUser || !gmailPass) {
+    return res.status(500).json({
+      error: "Missing GMAIL_USER or GMAIL_APP_PASSWORD in Vercel.",
+    });
   }
 
   try {
@@ -82,7 +106,7 @@ export default async function handler(req, res) {
     let finalBody = body || lead.draft_body;
 
     if (isFollowUp && !body) {
-      const followUp = await generateFollowUpEmail(lead);
+      const followUp = await generateFollowUpEmail(lead, portfolioUrl);
       finalSubject = followUp.subject;
       finalBody = followUp.body;
     }
@@ -94,7 +118,7 @@ export default async function handler(req, res) {
 
     await transporter.sendMail({
       from: `"Daryl Hans Ocao" <${gmailUser}>`,
-      to: toEmail,
+      to: cleanToEmail,
       subject: finalSubject,
       text: finalBody,
     });
@@ -105,7 +129,7 @@ export default async function handler(req, res) {
     const { error: updateErr } = await supabase
       .from("outreach_leads")
       .update({
-        email: toEmail,
+        email: cleanToEmail,
         status: nextStatus,
         last_contacted_at: nowIso,
         last_email_subject: finalSubject,
