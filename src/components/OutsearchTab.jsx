@@ -1,5 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Trash2, RotateCcw, Loader2 } from "lucide-react";
+import {
+  Trash2,
+  RotateCcw,
+  Loader2,
+  CheckCircle2,
+  Send,
+  AlertTriangle,
+} from "lucide-react";
 
 const PIPELINE_STAGES = [
   { id: "all", label: "All Leads" },
@@ -17,6 +24,15 @@ const SEVERITY_STYLES = {
   MEDIUM: "border-line bg-bg text-muted",
 };
 
+const PLACEHOLDER_DOMAINS = [
+  "mailservice.com",
+  "example.com",
+  "domain.com",
+  "email.com",
+  "sentry.io",
+  "wixpress.com",
+];
+
 export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
   const [query, setQuery] = useState("");
   const [location, setLocation] = useState("");
@@ -29,11 +45,15 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
   const [loadingLeads, setLoadingLeads] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [stageFilter, setStageFilter] = useState("all");
+
+  // Modal & Dispatch State
   const [selectedLead, setSelectedLead] = useState(null);
   const [emailInput, setEmailInput] = useState("");
   const [subjectInput, setSubjectInput] = useState("");
   const [bodyInput, setBodyInput] = useState("");
   const [sending, setSending] = useState(false);
+  const [modalError, setModalError] = useState("");
+  const [sendSuccessState, setSendSuccessState] = useState(null); // { email, nextStatus }
 
   const pollIntervalRef = useRef(null);
   const pollTimeoutRef = useRef(null);
@@ -141,7 +161,6 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
       }
       if (!res.ok) throw new Error(data.error || "Search failed");
 
-      // Immediately refresh once in case /api/leads/search completed synchronously
       const immediateLeads = await fetchLeads({ silent: true });
       const immediateActiveCount = Array.isArray(immediateLeads)
         ? immediateLeads.filter((l) => !l.deletedAt && !l.deleted_at).length
@@ -157,8 +176,6 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
         return;
       }
 
-      // Otherwise Apify is running asynchronously in the background:
-      // Poll every 4s and auto-populate leads the moment they land in Supabase
       setBanner(
         data.message ||
           "Scraping Google Maps & running AI website audits — new leads will appear automatically...",
@@ -181,7 +198,6 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
             `Found & audited ${added} new ${added === 1 ? "lead" : "leads"} — pipeline updated automatically.`,
           );
 
-          // Wait 1 extra tick after count stops increasing so any remaining batch rows finish inserting
           if (currentCount === lastObservedCount) {
             stableTicksAfterNew += 1;
           } else {
@@ -198,7 +214,6 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
         lastObservedCount = currentCount;
       }, 4000);
 
-      // Hard safety ceiling (90s) so UI never stays stuck if Apify returns 0 matches
       pollTimeoutRef.current = setTimeout(async () => {
         stopPolling();
         await fetchLeads({ silent: true });
@@ -223,11 +238,27 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
     setEmailInput(lead.email || "");
     setSubjectInput(lead.draftSubject || "");
     setBodyInput(lead.draftBody || "");
+    setModalError("");
+    setSendSuccessState(null);
   }
 
   async function handleSendEmail(isFollowUp = false) {
-    if (!selectedLead || !emailInput.trim()) return;
+    if (!selectedLead || !emailInput.trim() || sending) return;
+
+    const cleanEmail = emailInput.trim();
+    const isPlaceholder = PLACEHOLDER_DOMAINS.some((bad) =>
+      cleanEmail.toLowerCase().includes(bad),
+    );
+    if (isPlaceholder) {
+      setModalError(
+        `"${cleanEmail}" looks like a placeholder address. Replace it with a real business or test email before sending.`,
+      );
+      return;
+    }
+
     setSending(true);
+    setModalError("");
+
     try {
       const res = await fetch("/api/leads/send-email", {
         method: "POST",
@@ -237,22 +268,59 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
         },
         body: JSON.stringify({
           id: selectedLead.id,
-          toEmail: emailInput.trim(),
+          toEmail: cleanEmail,
           subject: isFollowUp ? undefined : subjectInput,
           body: isFollowUp ? undefined : bodyInput,
           isFollowUp,
         }),
       });
-      const data = await res.json();
+
+      const raw = await res.text();
+      let data = {};
+      try {
+        data = raw ? JSON.parse(raw) : {};
+      } catch {
+        throw new Error(`Server error (${res.status}): ${raw.slice(0, 100)}`);
+      }
       if (!res.ok) throw new Error(data.error || "Send failed");
 
-      setBanner(
-        `Email sent via darylhans22@gmail.com to ${emailInput}! Status updated to "${data.status}".`,
+      const nextStatus =
+        data.status || (isFollowUp ? "followed_up" : "contacted");
+
+      // Optimistically update lead status immediately
+      setLeads((prev) =>
+        prev.map((l) =>
+          l.id === selectedLead.id
+            ? {
+                ...l,
+                email: cleanEmail,
+                status: nextStatus,
+                last_contacted_at: new Date().toISOString(),
+              }
+            : l,
+        ),
       );
-      setSelectedLead(null);
+
+      // Show "Email Sent — Moving to Waiting for Response" inside modal
+      setSendSuccessState({ email: cleanEmail, nextStatus });
+      setBanner(
+        `✓ Email sent via darylhans22@gmail.com to ${cleanEmail} — moved to ${
+          nextStatus === "followed_up" ? "Followed Up" : "Waiting Response"
+        }.`,
+      );
+
       await fetchLeads({ silent: true });
+
+      setTimeout(() => {
+        setSelectedLead(null);
+        setSendSuccessState(null);
+        // Automatically switch filter to "Waiting Response" so you see it land there
+        if (nextStatus === "contacted" || nextStatus === "followed_up") {
+          setStageFilter(nextStatus);
+        }
+      }, 1400);
     } catch (err) {
-      setBanner(`Send Error: ${err.message}`);
+      setModalError(err.message || "Failed to send email via Gmail.");
     } finally {
       setSending(false);
     }
@@ -349,6 +417,7 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
       });
 
   const dueCount = leads.filter((l) => l.followUpDue).length;
+  const waitingCount = leads.filter((l) => l.status === "contacted").length;
 
   return (
     <div className="space-y-8">
@@ -427,11 +496,20 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
         </form>
 
         {banner && (
-          <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-accent/40 bg-bg px-4 py-2.5 font-mono text-xs text-accent">
-            {searching && (
-              <Loader2 size={13} className="animate-spin shrink-0" />
-            )}
-            <span>{banner}</span>
+          <div className="mt-4 flex items-center justify-between gap-2.5 rounded-xl border border-accent/40 bg-bg px-4 py-2.5 font-mono text-xs text-accent">
+            <div className="flex items-center gap-2.5">
+              {searching && (
+                <Loader2 size={13} className="animate-spin shrink-0" />
+              )}
+              <span>{banner}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setBanner("")}
+              className="text-faint hover:text-text"
+            >
+              ✕
+            </button>
           </div>
         )}
       </div>
@@ -452,6 +530,11 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
             }`}
           >
             {stage.label}
+            {stage.id === "contacted" && waitingCount > 0 && (
+              <span className="ml-2 rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] text-sky-300">
+                {waitingCount}
+              </span>
+            )}
             {stage.id === "due_followup" && dueCount > 0 && (
               <span className="ml-2 rounded-full bg-red-500/20 px-2 py-0.5 text-[10px] text-red-400">
                 {dueCount}
@@ -499,6 +582,11 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
                     >
                       {lead.severity} ALERT
                     </span>
+                    {lead.status === "contacted" && !isTrashView && (
+                      <span className="rounded-md border border-sky-500/40 bg-sky-500/15 px-2.5 py-0.5 font-mono text-[10px] text-sky-300">
+                        WAITING FOR RESPONSE
+                      </span>
+                    )}
                     {isTrashView && (
                       <span className="rounded-md border border-red-500/40 bg-red-500/15 px-2.5 py-0.5 font-mono text-[10px] text-red-300">
                         {lead.daysRemaining ?? 60} DAYS LEFT
@@ -637,74 +725,119 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
               </div>
               <button
                 type="button"
+                disabled={sending}
                 onClick={() => setSelectedLead(null)}
-                className="font-mono text-xs text-muted hover:text-text"
+                className="font-mono text-xs text-muted hover:text-text disabled:opacity-40"
               >
                 ✕ Close
               </button>
             </div>
 
-            <div className="space-y-3">
-              <div>
-                <label className="block font-mono text-[11px] text-muted mb-1">
-                  Recipient Email
-                </label>
-                <input
-                  type="email"
-                  placeholder="owner@business.com"
-                  value={emailInput}
-                  onChange={(e) => setEmailInput(e.target.value)}
-                  className="w-full rounded-xl border border-line bg-bg px-3.5 py-2 font-mono text-xs text-text focus:border-accent focus:outline-none"
-                />
+            {sendSuccessState ? (
+              <div className="py-10 text-center space-y-3">
+                <div className="w-12 h-12 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto animate-pop-in">
+                  <CheckCircle2 size={24} />
+                </div>
+                <h5 className="font-display text-xl text-text">
+                  Email Sent Successfully!
+                </h5>
+                <p className="font-mono text-xs text-muted">
+                  Sent from{" "}
+                  <span className="text-text">darylhans22@gmail.com</span> to{" "}
+                  <span className="text-accent">{sendSuccessState.email}</span>
+                </p>
+                <div className="inline-flex items-center gap-2 rounded-full border border-sky-500/40 bg-sky-500/10 px-4 py-1.5 font-mono text-xs text-sky-300">
+                  <span>→ Moved to Waiting for Response</span>
+                </div>
               </div>
+            ) : (
+              <>
+                <div className="space-y-3">
+                  <div>
+                    <label className="block font-mono text-[11px] text-muted mb-1">
+                      Recipient Email
+                    </label>
+                    <input
+                      type="email"
+                      placeholder="owner@business.com"
+                      value={emailInput}
+                      onChange={(e) => {
+                        setEmailInput(e.target.value);
+                        if (modalError) setModalError("");
+                      }}
+                      disabled={sending}
+                      className="w-full rounded-xl border border-line bg-bg px-3.5 py-2 font-mono text-xs text-text focus:border-accent focus:outline-none disabled:opacity-60"
+                    />
+                  </div>
 
-              <div>
-                <label className="block font-mono text-[11px] text-muted mb-1">
-                  AI-Generated Subject
-                </label>
-                <input
-                  type="text"
-                  value={subjectInput}
-                  onChange={(e) => setSubjectInput(e.target.value)}
-                  className="w-full rounded-xl border border-line bg-bg px-3.5 py-2 font-mono text-xs text-text focus:border-accent focus:outline-none"
-                />
-              </div>
+                  <div>
+                    <label className="block font-mono text-[11px] text-muted mb-1">
+                      AI-Generated Subject
+                    </label>
+                    <input
+                      type="text"
+                      value={subjectInput}
+                      onChange={(e) => setSubjectInput(e.target.value)}
+                      disabled={sending}
+                      className="w-full rounded-xl border border-line bg-bg px-3.5 py-2 font-mono text-xs text-text focus:border-accent focus:outline-none disabled:opacity-60"
+                    />
+                  </div>
 
-              <div>
-                <label className="block font-mono text-[11px] text-muted mb-1">
-                  AI-Generated Email Body
-                </label>
-                <textarea
-                  rows={7}
-                  value={bodyInput}
-                  onChange={(e) => setBodyInput(e.target.value)}
-                  className="w-full rounded-xl border border-line bg-bg p-3.5 font-mono text-xs leading-relaxed text-text focus:border-accent focus:outline-none"
-                />
-              </div>
-            </div>
+                  <div>
+                    <label className="block font-mono text-[11px] text-muted mb-1">
+                      AI-Generated Email Body
+                    </label>
+                    <textarea
+                      rows={7}
+                      value={bodyInput}
+                      onChange={(e) => setBodyInput(e.target.value)}
+                      disabled={sending}
+                      className="w-full rounded-xl border border-line bg-bg p-3.5 font-mono text-xs leading-relaxed text-text focus:border-accent focus:outline-none disabled:opacity-60"
+                    />
+                  </div>
+                </div>
 
-            <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
-              {selectedLead.status === "contacted" && (
-                <button
-                  type="button"
-                  disabled={sending || !emailInput}
-                  onClick={() => handleSendEmail(true)}
-                  className="rounded-xl border border-line bg-bg px-4 py-2.5 font-mono text-xs text-text hover:border-accent disabled:opacity-50"
-                >
-                  {sending ? "Sending..." : "Auto-Generate & Send 7-Day Bump"}
-                </button>
-              )}
-              <button
-                type="button"
-                disabled={sending || !emailInput}
-                onClick={() => handleSendEmail(false)}
-                className="rounded-xl bg-text text-bg px-5 py-2.5 font-mono text-xs font-medium hover:bg-accent disabled:opacity-50"
-              >
-                {sending
-                  ? "Sending via Gmail..."
-                  : "Send Email & Move to Waiting"}
-              </button>
-            </div>
+                {modalError && (
+                  <div className="flex items-start gap-2 rounded-xl border border-red-500/40 bg-red-500/10 p-3 font-mono text-xs text-red-300">
+                    <AlertTriangle size={15} className="shrink-0 mt-0.5" />
+                    <span>{modalError}</span>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+                  {selectedLead.status === "contacted" && (
+                    <button
+                      type="button"
+                      disabled={sending || !emailInput.trim()}
+                      onClick={() => handleSendEmail(true)}
+                      className="rounded-xl border border-line bg-bg px-4 py-2.5 font-mono text-xs text-text hover:border-accent disabled:opacity-50"
+                    >
+                      {sending
+                        ? "Sending..."
+                        : "Auto-Generate & Send 7-Day Bump"}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={sending || !emailInput.trim()}
+                    onClick={() => handleSendEmail(false)}
+                    className="inline-flex items-center gap-2 rounded-xl bg-text text-bg px-5 py-2.5 font-mono text-xs font-medium hover:bg-accent disabled:opacity-50 transition"
+                  >
+                    {sending ? (
+                      <>
+                        <Loader2 size={14} className="animate-spin" />
+                        <span>Sending via Gmail...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Send size={13} />
+                        <span>Send Email & Move to Waiting</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
