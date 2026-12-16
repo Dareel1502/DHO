@@ -108,17 +108,3 @@
 .animate-pop-in {
   animation: popIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
 }
-
-/* Expand narrow section wrappers site-wide so left/right margins are balanced */
-main section > div,
-footer > div {
-  max-width: 1400px !important;
-  width: 100%;
-  padding-left: 0 !important;
-  padding-right: 0 !important;
-}
-
-/* Allow the Hero headline to span wider instead of wrapping into 5 narrow lines */
-main section:first-of-type h1 {
-  max-width: 56rem !important;
-}
