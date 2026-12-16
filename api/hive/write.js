@@ -1,24 +1,12 @@
-import { supabase } from "../_supabase.js";
+import { supabase, requireAdmin } from "../_supabase.js";
 import { aiProfile } from "../../src/data/aiProfile.js";
-
-function isAuthorized(req) {
-  const auth = req.headers.authorization || "";
-  const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-  const pin = req.headers["x-admin-pin"];
-  return Boolean(
-    bearer ||
-    (pin &&
-      (pin === process.env.ADMIN_PIN || pin === process.env.ADMIN_SECRET)),
-  );
-}
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
   }
-  if (!isAuthorized(req)) {
-    return res.status(401).json({ error: "Unauthorized" });
-  }
+  if (!requireAdmin(req, res)) return;
+
   if (!supabase) {
     return res.status(500).json({ error: "Supabase not configured." });
   }

@@ -1,24 +1,11 @@
 import nodemailer from "nodemailer";
-import { supabase } from "../_supabase.js";
-
-function isAuthorized(req) {
-  const auth = req.headers.authorization || "";
-  const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-  const pin = req.headers["x-admin-pin"];
-  return Boolean(
-    bearer ||
-    (pin &&
-      (pin === process.env.ADMIN_PIN || pin === process.env.ADMIN_SECRET)),
-  );
-}
+import { supabase, requireAdmin } from "../_supabase.js";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
   }
-  if (!isAuthorized(req)) {
-    return res.status(401).json({ error: "Unauthorized" });
-  }
+  if (!requireAdmin(req, res)) return;
 
   const {
     id,
@@ -30,7 +17,6 @@ export default async function handler(req, res) {
     originalMessage = "",
   } = req.body || {};
 
-  // 1-Click AI Draft Helper
   if (generateDraft) {
     const apiKey = (process.env.GEMINI_API_KEY || "").trim();
     const fallbackSubject = `Re: Your inquiry on Daryl Hans Ocao's Portfolio`;
@@ -84,7 +70,6 @@ export default async function handler(req, res) {
       .json({ error: "Recipient email and message body are required." });
   }
 
-  // Uses pysnc15@gmail.com for Visitor Message replies
   const gmailUser = process.env.MESSAGES_GMAIL_USER || "pysnc15@gmail.com";
   const gmailPass =
     process.env.MESSAGES_GMAIL_APP_PASSWORD || process.env.GMAIL_APP_PASSWORD;

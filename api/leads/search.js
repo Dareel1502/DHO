@@ -1,26 +1,22 @@
-function isAuthorized(req) {
-  const auth = req.headers.authorization || "";
-  const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-  const pin = req.headers["x-admin-pin"];
-  return Boolean(
-    bearer ||
-    (pin &&
-      (pin === process.env.ADMIN_PIN || pin === process.env.ADMIN_SECRET)),
-  );
-}
+import { requireAdmin } from "../_supabase.js";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
   }
-  if (!isAuthorized(req)) {
-    return res.status(401).json({ error: "Unauthorized" });
-  }
+  if (!requireAdmin(req, res)) return;
 
   const apifyToken = (process.env.APIFY_API_TOKEN || "").trim();
   if (!apifyToken) {
     return res.status(500).json({
       error: "APIFY_API_TOKEN is missing in Vercel environment variables.",
+    });
+  }
+
+  const webhookSecret = (process.env.APIFY_WEBHOOK_SECRET || "").trim();
+  if (!webhookSecret) {
+    return res.status(500).json({
+      error: "APIFY_WEBHOOK_SECRET is missing in Vercel environment variables.",
     });
   }
 
@@ -37,10 +33,9 @@ export default async function handler(req, res) {
 
     const host = req.headers["x-forwarded-host"] || req.headers.host;
     const proto = req.headers["x-forwarded-proto"] || "https";
-    const webhookSecret = (process.env.APIFY_WEBHOOK_SECRET || "").trim();
-    const webhookUrl = `${proto}://${host}/api/leads/ingest?limit=${cappedLimit}${
-      webhookSecret ? `&secret=${encodeURIComponent(webhookSecret)}` : ""
-    }`;
+    const webhookUrl = `${proto}://${host}/api/leads/ingest?limit=${cappedLimit}&secret=${encodeURIComponent(
+      webhookSecret,
+    )}`;
 
     const webhooksPayload = [
       {
@@ -67,7 +62,6 @@ export default async function handler(req, res) {
           maxCrawledPlacesPerSearch: cappedLimit,
           maxCrawledPlaces: cappedLimit,
           language: "en",
-          // Crawl business websites so emails & social contacts are extracted
           scrapeContacts: true,
           maxPagesPerSite: 2,
           scrapeReviewsPersonalData: false,
@@ -88,7 +82,7 @@ export default async function handler(req, res) {
       ok: true,
       runId: runJson?.data?.id,
       cappedLimit,
-      message: `Apify started scraping up to ${cappedLimit} "${query.trim()}" businesses in ${location.trim()} (including website contact emails). Results will appear automatically in ~35 seconds.`,
+      message: `Apify started scraping up to ${cappedLimit} "${query.trim()}" businesses in ${location.trim()} (including website contact emails). Results will appear automatically.`,
     });
   } catch (err) {
     return res.status(500).json({ error: err.message });

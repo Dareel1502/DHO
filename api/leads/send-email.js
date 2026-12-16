@@ -1,16 +1,5 @@
 import nodemailer from "nodemailer";
-import { supabase } from "../_supabase.js";
-
-function isAuthorized(req) {
-  const auth = req.headers.authorization || "";
-  const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-  const pin = req.headers["x-admin-pin"];
-  return Boolean(
-    bearer ||
-    (pin &&
-      (pin === process.env.ADMIN_PIN || pin === process.env.ADMIN_SECRET)),
-  );
-}
+import { supabase, requireAdmin } from "../_supabase.js";
 
 async function generateFollowUpEmail(lead) {
   const apiKey = (process.env.GEMINI_API_KEY || "").trim();
@@ -57,9 +46,8 @@ export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
   }
-  if (!isAuthorized(req)) {
-    return res.status(401).json({ error: "Unauthorized" });
-  }
+  if (!requireAdmin(req, res)) return;
+
   if (!supabase) {
     return res.status(500).json({ error: "Supabase is not configured." });
   }

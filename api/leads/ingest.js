@@ -1,14 +1,6 @@
-import { createClient } from "@supabase/supabase-js";
-
-function getSupabase() {
-  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.SUPABASE_ANON_KEY ||
-    process.env.VITE_SUPABASE_ANON_KEY;
-  if (!url || !key) return null;
-  return createClient(url, key);
-}
+import dns from "node:dns/promises";
+import net from "node:net";
+import { supabase, timingSafeEqualStr } from "../_supabase.js";
 
 const EMAIL_REGEX = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
 const IGNORED_DOMAINS = [
@@ -28,6 +20,71 @@ const IGNORED_DOMAINS = [
   "linkedin.com",
   "youtube.com",
 ];
+
+function isPrivateOrReservedIP(ip) {
+  if (!net.isIP(ip)) return true;
+  const cleanIp = ip.startsWith("::ffff:") ? ip.slice(7) : ip;
+
+  if (net.isIPv4(cleanIp)) {
+    const [a, b] = cleanIp.split(".").map(Number);
+    if (a === 0 || a === 10 || a === 127) return true; // 0.0.0.0/8, 10.0.0.0/8, 127.0.0.0/8
+    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT 100.64.0.0/10
+    if (a === 169 && b === 254) return true; // Link-local & cloud metadata 169.254.0.0/16
+    if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
+    if (a === 192 && b === 168) return true; // 192.168.0.0/16
+    if (a >= 224) return true; // Multicast & reserved
+    return false;
+  }
+
+  const lower = cleanIp.toLowerCase();
+  return (
+    lower === "::1" ||
+    lower === "::" ||
+    lower.startsWith("fe80:") ||
+    lower.startsWith("fc") ||
+    lower.startsWith("fd")
+  );
+}
+
+async function assertSafePublicHttpsUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== "string") {
+    throw new Error("Empty URL");
+  }
+
+  const trimmed = rawUrl.trim();
+  const normalized =
+    trimmed.startsWith("http://") || trimmed.startsWith("https://")
+      ? trimmed
+      : `https://${trimmed}`;
+
+  const parsed = new URL(normalized);
+  if (parsed.protocol !== "https:") {
+    throw new Error("Only HTTPS URLs are allowed.");
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error("URL credentials are not allowed.");
+  }
+
+  const hostname = parsed.hostname.toLowerCase();
+  if (
+    hostname === "localhost" ||
+    hostname.endsWith(".local") ||
+    hostname.endsWith(".internal") ||
+    hostname.endsWith(".localhost")
+  ) {
+    throw new Error("Internal hostnames are blocked.");
+  }
+
+  const records = await dns.lookup(hostname, { all: true });
+  if (
+    !records.length ||
+    records.some((r) => isPrivateOrReservedIP(r.address))
+  ) {
+    throw new Error("Target resolves to a private or reserved IP address.");
+  }
+
+  return parsed.toString();
+}
 
 function pickBestEmail(candidates = []) {
   for (const raw of candidates) {
@@ -55,26 +112,48 @@ function pickBestEmail(candidates = []) {
   return "";
 }
 
-async function fetchEmailsFromUrl(targetUrl) {
+async function fetchEmailsFromUrl(targetUrl, maxRedirects = 2) {
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3500);
-    const res = await fetch(targetUrl, {
-      signal: controller.signal,
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0 Safari/537.36",
-      },
-    });
-    clearTimeout(timer);
-    if (!res.ok) return [];
+    let currentUrl = await assertSafePublicHttpsUrl(targetUrl);
 
-    const rawHtml = (await res.text()).slice(0, 160000);
-    const normalizedText = rawHtml
-      .replace(/\s*\[at\]\s*|\s*\(at\)\s*/gi, "@")
-      .replace(/\s*\[dot\]\s*|\s*\(dot\)\s*/gi, ".");
+    for (let hop = 0; hop <= maxRedirects; hop++) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 3500);
 
-    return normalizedText.match(EMAIL_REGEX) || [];
+      let res;
+      try {
+        res = await fetch(currentUrl, {
+          redirect: "manual",
+          signal: controller.signal,
+          headers: {
+            "User-Agent":
+              "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0 Safari/537.36",
+          },
+        });
+      } finally {
+        clearTimeout(timer);
+      }
+
+      if (res.status >= 300 && res.status < 400) {
+        const location = res.headers.get("location");
+        if (!location) return [];
+        currentUrl = await assertSafePublicHttpsUrl(
+          new URL(location, currentUrl).toString(),
+        );
+        continue;
+      }
+
+      if (!res.ok) return [];
+
+      const rawHtml = (await res.text()).slice(0, 160000);
+      const normalizedText = rawHtml
+        .replace(/\s*\[at\]\s*|\s*\(at\)\s*/gi, "@")
+        .replace(/\s*\[dot\]\s*|\s*\(dot\)\s*/gi, ".");
+
+      return normalizedText.match(EMAIL_REGEX) || [];
+    }
+
+    return [];
   } catch {
     return [];
   }
@@ -83,22 +162,22 @@ async function fetchEmailsFromUrl(targetUrl) {
 async function scrapeWebsiteEmail(websiteUrl) {
   if (!websiteUrl) return "";
   try {
-    const normalized = websiteUrl.startsWith("http")
-      ? websiteUrl
-      : `https://${websiteUrl}`;
-    const parsed = new URL(normalized);
+    const safeStartUrl = await assertSafePublicHttpsUrl(websiteUrl);
+    const parsed = new URL(safeStartUrl);
     const origin = parsed.origin;
 
     const urlsToCheck = Array.from(
       new Set([
-        normalized,
+        safeStartUrl,
         origin,
         `${origin}/contact`,
         `${origin}/contact-us`,
       ]),
     );
 
-    const results = await Promise.all(urlsToCheck.map(fetchEmailsFromUrl));
+    const results = await Promise.all(
+      urlsToCheck.map((u) => fetchEmailsFromUrl(u)),
+    );
     return pickBestEmail(results.flat());
   } catch {
     return "";
@@ -154,12 +233,20 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
+  // Fail closed when APIFY_WEBHOOK_SECRET is missing or mismatched
   const expectedSecret = (process.env.APIFY_WEBHOOK_SECRET || "").trim();
-  if (expectedSecret && req.query.secret !== expectedSecret) {
+  if (!expectedSecret) {
+    return res.status(500).json({
+      error: "Server misconfiguration: APIFY_WEBHOOK_SECRET must be set.",
+    });
+  }
+
+  const providedSecret =
+    typeof req.query?.secret === "string" ? req.query.secret : "";
+  if (!timingSafeEqualStr(providedSecret, expectedSecret)) {
     return res.status(401).json({ error: "Invalid webhook secret" });
   }
 
-  const supabase = getSupabase();
   if (!supabase) {
     return res.status(500).json({ error: "Supabase is not configured." });
   }
@@ -173,6 +260,9 @@ export default async function handler(req, res) {
 
     let rawItems = [];
     if (datasetId && apifyToken) {
+      if (!/^[a-zA-Z0-9_-]+$/.test(String(datasetId))) {
+        return res.status(400).json({ error: "Invalid Apify dataset ID." });
+      }
       const dsRes = await fetch(
         `https://api.apify.com/v2/datasets/${encodeURIComponent(
           datasetId,

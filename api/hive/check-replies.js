@@ -1,23 +1,9 @@
 import { ImapFlow } from "imapflow";
 import nodemailer from "nodemailer";
-import { supabase } from "../_supabase.js";
-
-function isAuthorized(req) {
-  const auth = req.headers.authorization || "";
-  const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-  const pin = req.headers["x-admin-pin"];
-  const cronSecret = req.headers["x-cron-secret"];
-  return Boolean(
-    bearer ||
-    (pin &&
-      (pin === process.env.ADMIN_PIN || pin === process.env.ADMIN_SECRET)) ||
-    (cronSecret && cronSecret === process.env.ADMIN_SECRET),
-  );
-}
+import { supabase, requireAdminOrCron } from "../_supabase.js";
 
 function extractSnippet(rawSource = "") {
   const text = String(rawSource);
-  // Grab plain text body after double newline headers
   const bodyStart = text.indexOf("\r\n\r\n");
   const rawBody = bodyStart !== -1 ? text.slice(bodyStart + 4) : text;
   return rawBody
@@ -56,7 +42,6 @@ async function fetchRecentInboxEmails(user, pass) {
           const fromName = msg.envelope?.from?.[0]?.name || "";
           const subject = msg.envelope?.subject || "";
 
-          // Skip our own sent alerts or self-emails
           if (
             fromAddr.toLowerCase() === user.toLowerCase() ||
             subject.toLowerCase().includes("hive alert:")
@@ -92,7 +77,6 @@ async function fetchRecentInboxEmails(user, pass) {
 async function verifyMatchesWithAi(appliedJobs, inboxEmails) {
   const apiKey = (process.env.GEMINI_API_KEY || "").trim();
 
-  // Fallback heuristic if Gemini key is absent
   if (!apiKey) {
     const basicMatches = [];
     for (const job of appliedJobs) {
@@ -162,14 +146,12 @@ export default async function handler(req, res) {
   if (req.method !== "POST" && req.method !== "GET") {
     return res.status(405).json({ error: "Method not allowed" });
   }
-  if (!isAuthorized(req)) {
-    return res.status(401).json({ error: "Unauthorized" });
-  }
+  if (!requireAdminOrCron(req, res)) return;
+
   if (!supabase) {
     return res.status(500).json({ error: "Supabase not configured." });
   }
 
-  // Monitors the application inbox (pysnc15@gmail.com if set, else GMAIL_USER)
   const monitorUser =
     process.env.MESSAGES_GMAIL_USER ||
     process.env.GMAIL_USER ||
@@ -177,7 +159,6 @@ export default async function handler(req, res) {
   const monitorPass =
     process.env.MESSAGES_GMAIL_APP_PASSWORD || process.env.GMAIL_APP_PASSWORD;
 
-  // Sends Reporter Bee alert digests to your primary notification inbox
   const alertToUser = process.env.GMAIL_USER || monitorUser;
   const alertPass = process.env.GMAIL_APP_PASSWORD || monitorPass;
 
@@ -206,7 +187,6 @@ export default async function handler(req, res) {
 
     const verifiedMatches = [];
 
-    // Path 1: Manual entry from Hive UI
     if (jobId || senderEmail || subject || snippet) {
       let target = jobId ? jobs.find((j) => j.id === jobId) : null;
       if (!target) {
@@ -228,7 +208,6 @@ export default async function handler(req, res) {
         });
       }
     } else if (monitorPass) {
-      // Path 2: Automated Gmail IMAP + Gemini AI verification
       const inboxEmails = await fetchRecentInboxEmails(
         monitorUser,
         monitorPass,

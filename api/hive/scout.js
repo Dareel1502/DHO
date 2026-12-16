@@ -1,15 +1,4 @@
-import { supabase } from "../_supabase.js";
-
-function isAuthorized(req) {
-  const auth = req.headers.authorization || "";
-  const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-  const pin = req.headers["x-admin-pin"];
-  return Boolean(
-    bearer ||
-    (pin &&
-      (pin === process.env.ADMIN_PIN || pin === process.env.ADMIN_SECRET)),
-  );
-}
+import { supabase, requireAdmin } from "../_supabase.js";
 
 function classifyWorkMode(text = "", explicitMode = "") {
   const combined = `${explicitMode} ${text}`.toLowerCase();
@@ -46,7 +35,6 @@ function matchesQuery(job, keyword, workMode, locationFilter) {
   const hay =
     `${job.title} ${job.company} ${job.description} ${job.location} ${(job.tags || []).join(" ")}`.toLowerCase();
 
-  // Match all words in the user's search query (not locked to portfolio skills)
   const words = kw.split(/\s+/).filter(Boolean);
   const keywordOk = words.every((w) => hay.includes(w));
   if (!keywordOk) return false;
@@ -68,7 +56,6 @@ async function fetchAllJobSources(keyword, maxDaysOld) {
   const encodedKw = encodeURIComponent(keyword);
 
   const fetchers = [
-    // 1. Remotive (Global Remote & Worldwide Tech/Ops/Support)
     fetch(`https://remotive.com/api/remote-jobs?search=${encodedKw}&limit=25`)
       .then((r) => r.json())
       .then((d) =>
@@ -92,7 +79,6 @@ async function fetchAllJobSources(keyword, maxDaysOld) {
       )
       .catch(() => []),
 
-    // 2. RemoteOK (Broad Global Roles)
     fetch("https://remoteok.com/api", {
       headers: { "User-Agent": "TheHiveJobBot/1.0" },
     })
@@ -118,7 +104,6 @@ async function fetchAllJobSources(keyword, maxDaysOld) {
       )
       .catch(() => []),
 
-    // 3. Jobicy (All Categories: Marketing, Admin, Healthcare, Tech, Finance)
     fetch(`https://jobicy.com/api/v2/remote-jobs?count=30&tag=${encodedKw}`)
       .then((r) => r.json())
       .then((d) =>
@@ -142,7 +127,6 @@ async function fetchAllJobSources(keyword, maxDaysOld) {
       )
       .catch(() => []),
 
-    // 4. Arbeitnow (Onsite, Hybrid & Remote across Europe, US & International)
     fetch("https://www.arbeitnow.com/api/job-board-api")
       .then((r) => r.json())
       .then((d) =>
@@ -165,7 +149,6 @@ async function fetchAllJobSources(keyword, maxDaysOld) {
       )
       .catch(() => []),
 
-    // 5. Himalayas (Remote & Hybrid Global Teams)
     fetch("https://himalayas.app/jobs/api?limit=30")
       .then((r) => r.json())
       .then((d) =>
@@ -196,7 +179,6 @@ async function fetchAllJobSources(keyword, maxDaysOld) {
       )
       .catch(() => []),
 
-    // 6. The Muse (Onsite, Hybrid & Remote Enterprise / Corporate Roles)
     fetch("https://www.themuse.com/api/public/jobs?page=1")
       .then((r) => r.json())
       .then((d) =>
@@ -223,7 +205,6 @@ async function fetchAllJobSources(keyword, maxDaysOld) {
       )
       .catch(() => []),
 
-    // 7. Working Nomads (Remote Digital, Admin, Marketing & Dev)
     fetch("https://www.workingnomads.com/api/exposed_jobs/")
       .then((r) => r.json())
       .then((arr) =>
@@ -312,9 +293,8 @@ export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
   }
-  if (!isAuthorized(req)) {
-    return res.status(401).json({ error: "Unauthorized" });
-  }
+  if (!requireAdmin(req, res)) return;
+
   if (!supabase) {
     return res.status(500).json({ error: "Supabase is not configured." });
   }
@@ -322,13 +302,12 @@ export default async function handler(req, res) {
   try {
     const {
       keyword = "",
-      workMode = "all", // all | remote | onsite | hybrid
+      workMode = "all",
       location = "",
       maxDaysOld = 14,
       manualJob,
     } = req.body || {};
 
-    // Handle manual job paste from any site (OLJ, JobStreet, Indeed, LinkedIn, Upwork)
     if (manualJob) {
       const detectedMode =
         manualJob.work_mode ||

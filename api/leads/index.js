@@ -1,17 +1,6 @@
-import { supabase } from "../_supabase.js";
+import { supabase, requireAdmin } from "../_supabase.js";
 
 const SIXTY_DAYS_MS = 60 * 24 * 60 * 60 * 1000;
-
-function isAuthorized(req) {
-  const auth = req.headers.authorization || "";
-  const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-  const pin = req.headers["x-admin-pin"];
-  return Boolean(
-    bearer ||
-    (pin &&
-      (pin === process.env.ADMIN_PIN || pin === process.env.ADMIN_SECRET)),
-  );
-}
 
 function cleanError(err) {
   const msg = String(err?.message || err || "Unknown database error");
@@ -22,9 +11,8 @@ function cleanError(err) {
 }
 
 export default async function handler(req, res) {
-  if (!isAuthorized(req)) {
-    return res.status(401).json({ error: "Unauthorized" });
-  }
+  if (!requireAdmin(req, res)) return;
+
   if (!supabase) {
     return res.status(500).json({ error: "Supabase env vars missing" });
   }

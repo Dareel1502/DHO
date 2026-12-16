@@ -1,46 +1,26 @@
-import crypto from "crypto";
-import { supabase } from "./_supabase.js";
-
-const ADMIN_PIN = process.env.ADMIN_PIN || "123456";
-const ADMIN_SECRET = process.env.ADMIN_SECRET || "portfolio-admin-secret";
-
-function signToken() {
-  const exp = Date.now() + 1000 * 60 * 60 * 12; // 12-hour session
-  const payload = `${exp}`;
-  const sig = crypto
-    .createHmac("sha256", ADMIN_SECRET)
-    .update(payload)
-    .digest("hex");
-  return `${payload}.${sig}`;
-}
-
-function verifyToken(token) {
-  if (!token || !token.includes(".")) return false;
-  const [expStr, sig] = token.split(".");
-  if (Number(expStr) < Date.now()) return false;
-  const expected = crypto
-    .createHmac("sha256", ADMIN_SECRET)
-    .update(expStr)
-    .digest("hex");
-  return sig === expected;
-}
+import {
+  supabase,
+  verifyAdminPin,
+  signAdminToken,
+  requireAdmin,
+} from "./_supabase.js";
 
 export default async function handler(req, res) {
   if (req.method === "POST") {
     const { pin, action, id } = req.body || {};
 
     if (action === "login") {
-      if (!pin || String(pin).trim() !== String(ADMIN_PIN).trim()) {
-        return res.status(401).json({ error: "Invalid Admin Secret PIN." });
+      try {
+        if (!verifyAdminPin(pin)) {
+          return res.status(401).json({ error: "Invalid Admin Secret PIN." });
+        }
+        return res.status(200).json({ token: signAdminToken() });
+      } catch (err) {
+        return res.status(500).json({ error: err.message });
       }
-      return res.status(200).json({ token: signToken() });
     }
 
-    const authHeader = req.headers.authorization || "";
-    const token = authHeader.replace("Bearer ", "");
-    if (!verifyToken(token)) {
-      return res.status(401).json({ error: "Unauthorized" });
-    }
+    if (!requireAdmin(req, res)) return;
 
     if (action === "delete_message" && id) {
       if (!supabase) {
@@ -59,11 +39,7 @@ export default async function handler(req, res) {
   }
 
   if (req.method === "GET") {
-    const authHeader = req.headers.authorization || "";
-    const token = authHeader.replace("Bearer ", "");
-    if (!verifyToken(token)) {
-      return res.status(401).json({ error: "Unauthorized" });
-    }
+    if (!requireAdmin(req, res)) return;
 
     if (!supabase) {
       return res.status(200).json({
