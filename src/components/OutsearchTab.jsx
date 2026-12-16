@@ -53,7 +53,7 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
   const [bodyInput, setBodyInput] = useState("");
   const [sending, setSending] = useState(false);
   const [modalError, setModalError] = useState("");
-  const [sendSuccessState, setSendSuccessState] = useState(null); // { email, nextStatus }
+  const [sendSuccessState, setSendSuccessState] = useState(null);
 
   const pollIntervalRef = useRef(null);
   const pollTimeoutRef = useRef(null);
@@ -287,7 +287,6 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
       const nextStatus =
         data.status || (isFollowUp ? "followed_up" : "contacted");
 
-      // Optimistically update lead status immediately
       setLeads((prev) =>
         prev.map((l) =>
           l.id === selectedLead.id
@@ -301,10 +300,9 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
         ),
       );
 
-      // Show "Email Sent — Moving to Waiting for Response" inside modal
       setSendSuccessState({ email: cleanEmail, nextStatus });
       setBanner(
-        `✓ Email sent via darylhans22@gmail.com to ${cleanEmail} — moved to ${
+        `✓ Email sent to ${cleanEmail} — moved to ${
           nextStatus === "followed_up" ? "Followed Up" : "Waiting Response"
         }.`,
       );
@@ -314,7 +312,6 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
       setTimeout(() => {
         setSelectedLead(null);
         setSendSuccessState(null);
-        // Automatically switch filter to "Waiting Response" so you see it land there
         if (nextStatus === "contacted" || nextStatus === "followed_up") {
           setStageFilter(nextStatus);
         }
@@ -406,6 +403,17 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
 
   const isTrashView = stageFilter === "trash";
 
+  const stageCounts = {
+    all: leads.length,
+    new: leads.filter((l) => l.status === "new").length,
+    contacted: leads.filter((l) => l.status === "contacted").length,
+    due_followup: leads.filter((l) => l.followUpDue).length,
+    followed_up: leads.filter((l) => l.status === "followed_up").length,
+    replied: leads.filter((l) => l.status === "replied" || l.status === "won")
+      .length,
+    trash: trashedLeads.length,
+  };
+
   const filteredLeads = isTrashView
     ? trashedLeads
     : leads.filter((lead) => {
@@ -415,9 +423,6 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
           return lead.status === "replied" || lead.status === "won";
         return lead.status === stageFilter;
       });
-
-  const dueCount = leads.filter((l) => l.followUpDue).length;
-  const waitingCount = leads.filter((l) => l.status === "contacted").length;
 
   return (
     <div className="space-y-8">
@@ -514,39 +519,39 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
         )}
       </div>
 
-      {/* Pipeline Stage Filter Pills */}
+      {/* Pipeline Stage Filter Pills with Dynamic Counts */}
       <div className="flex flex-wrap items-center gap-2">
-        {PIPELINE_STAGES.map((stage) => (
-          <button
-            key={stage.id}
-            type="button"
-            onClick={() => setStageFilter(stage.id)}
-            className={`rounded-full border px-4 py-1.5 font-mono text-xs transition ${
-              stageFilter === stage.id
-                ? "bg-text text-bg border-text font-medium"
-                : stage.id === "trash"
-                  ? "border-line bg-surface text-muted hover:text-red-400"
-                  : "border-line bg-surface text-muted hover:text-text"
-            }`}
-          >
-            {stage.label}
-            {stage.id === "contacted" && waitingCount > 0 && (
-              <span className="ml-2 rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] text-sky-300">
-                {waitingCount}
+        {PIPELINE_STAGES.map((stage) => {
+          const count = stageCounts[stage.id] ?? 0;
+          const isActive = stageFilter === stage.id;
+          return (
+            <button
+              key={stage.id}
+              type="button"
+              onClick={() => setStageFilter(stage.id)}
+              className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 font-mono text-xs transition ${
+                isActive
+                  ? "bg-text text-bg border-text font-medium"
+                  : stage.id === "trash"
+                    ? "border-line bg-surface text-muted hover:text-red-400"
+                    : "border-line bg-surface text-muted hover:text-text"
+              }`}
+            >
+              <span>{stage.label}</span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] ${
+                  isActive
+                    ? "bg-bg/20 text-bg"
+                    : count > 0
+                      ? "bg-accent/15 text-accent"
+                      : "bg-bg text-faint"
+                }`}
+              >
+                {count}
               </span>
-            )}
-            {stage.id === "due_followup" && dueCount > 0 && (
-              <span className="ml-2 rounded-full bg-red-500/20 px-2 py-0.5 text-[10px] text-red-400">
-                {dueCount}
-              </span>
-            )}
-            {stage.id === "trash" && trashedLeads.length > 0 && (
-              <span className="ml-2 rounded-full bg-red-500/20 px-2 py-0.5 text-[10px] text-red-400">
-                {trashedLeads.length}
-              </span>
-            )}
-          </button>
-        ))}
+            </button>
+          );
+        })}
       </div>
 
       {isTrashView && (
@@ -717,7 +722,7 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
             <div className="flex items-center justify-between">
               <div>
                 <span className="font-mono text-[11px] uppercase tracking-wider text-accent">
-                  Sending via darylhans22@gmail.com
+                  Gmail Outreach Dispatch
                 </span>
                 <h4 className="font-display text-xl text-text">
                   AI Pitch for {selectedLead.name}
@@ -735,19 +740,23 @@ export default function OutsearchTab({ token, onBusyChange, onLeadsChange }) {
 
             {sendSuccessState ? (
               <div className="py-10 text-center space-y-3">
-                <div className="w-12 h-12 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto animate-pop-in">
+                <div className="w-12 h-12 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto">
                   <CheckCircle2 size={24} />
                 </div>
                 <h5 className="font-display text-xl text-text">
                   Email Sent Successfully!
                 </h5>
                 <p className="font-mono text-xs text-muted">
-                  Sent from{" "}
-                  <span className="text-text">darylhans22@gmail.com</span> to{" "}
+                  Sent to{" "}
                   <span className="text-accent">{sendSuccessState.email}</span>
                 </p>
                 <div className="inline-flex items-center gap-2 rounded-full border border-sky-500/40 bg-sky-500/10 px-4 py-1.5 font-mono text-xs text-sky-300">
-                  <span>→ Moved to Waiting for Response</span>
+                  <span>
+                    → Moved to{" "}
+                    {sendSuccessState.nextStatus === "followed_up"
+                      ? "Followed Up"
+                      : "Waiting for Response"}
+                  </span>
                 </div>
               </div>
             ) : (

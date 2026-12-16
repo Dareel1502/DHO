@@ -21,6 +21,16 @@ import {
   Building2,
 } from "lucide-react";
 
+const HIVE_STAGES = [
+  { id: "all", label: "All Jobs" },
+  { id: "verified", label: "Verified" },
+  { id: "drafted", label: "Drafted" },
+  { id: "applied", label: "Applied" },
+  { id: "replied", label: "Replied" },
+  { id: "scam", label: "Scam / Skip" },
+  { id: "trash", label: "Recently Deleted" },
+];
+
 function BeeBotAvatar({ role, active, label, task }) {
   const roleBadge = {
     librarian: "BOOK ARCHIVE",
@@ -201,7 +211,7 @@ function BeeBotAvatar({ role, active, label, task }) {
 export default function HiveTab({ token, onBusyChange, onJobsChange }) {
   const [jobs, setJobs] = useState([]);
   const [trashedJobs, setTrashedJobs] = useState([]);
-  const [viewTrash, setViewTrash] = useState(false);
+  const [stageFilter, setStageFilter] = useState("all");
   const [loading, setLoading] = useState(true);
 
   // Universal Search / Scout State (Any Role + Remote / Onsite / Hybrid)
@@ -537,12 +547,43 @@ export default function HiveTab({ token, onBusyChange, onJobsChange }) {
     setStatusBanner(`Restored "${job.title}" back to The Hive.`);
   };
 
-  const displayedJobs = viewTrash ? trashedJobs : jobs;
+  const isTrashView = stageFilter === "trash";
+
+  const stageCounts = {
+    all: jobs.length,
+    verified: jobs.filter(
+      (j) => j.verdict === "VERIFIED" && j.status !== "rejected_scam",
+    ).length,
+    drafted: jobs.filter((j) => j.status === "drafted").length,
+    applied: jobs.filter((j) => ["applied", "interview"].includes(j.status))
+      .length,
+    replied: jobs.filter((j) => j.status === "replied").length,
+    scam: jobs.filter(
+      (j) => j.verdict === "SCAM" || j.status === "rejected_scam",
+    ).length,
+    trash: trashedJobs.length,
+  };
+
+  const displayedJobs = isTrashView
+    ? trashedJobs
+    : jobs.filter((job) => {
+        if (stageFilter === "all") return true;
+        if (stageFilter === "verified")
+          return job.verdict === "VERIFIED" && job.status !== "rejected_scam";
+        if (stageFilter === "drafted") return job.status === "drafted";
+        if (stageFilter === "applied")
+          return ["applied", "interview"].includes(job.status);
+        if (stageFilter === "replied") return job.status === "replied";
+        if (stageFilter === "scam")
+          return job.verdict === "SCAM" || job.status === "rejected_scam";
+        return true;
+      });
+
   const selectedJob = jobs.find((j) => j.id === selectedJobId) || null;
   const appliedCount = jobs.filter((j) =>
     ["applied", "replied", "interview"].includes(j.status),
   ).length;
-  const repliedCount = jobs.filter((j) => j.status === "replied").length;
+  const repliedCount = stageCounts.replied;
 
   return (
     <div className="space-y-6">
@@ -854,38 +895,47 @@ export default function HiveTab({ token, onBusyChange, onJobsChange }) {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <section className="lg:col-span-7 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setViewTrash(false)}
-                className={`rounded-full border px-3.5 py-1 font-mono text-xs transition ${
-                  !viewTrash
-                    ? "bg-text text-bg border-text font-medium"
-                    : "border-line bg-surface text-muted hover:text-text"
-                }`}
-              >
-                Active ({jobs.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewTrash(true)}
-                className={`rounded-full border px-3.5 py-1 font-mono text-xs transition ${
-                  viewTrash
-                    ? "bg-text text-bg border-text font-medium"
-                    : "border-line bg-surface text-muted hover:text-red-400"
-                }`}
-              >
-                Recently Deleted ({trashedJobs.length})
-              </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {HIVE_STAGES.map((stage) => {
+                const count = stageCounts[stage.id] ?? 0;
+                const isActive = stageFilter === stage.id;
+                return (
+                  <button
+                    key={stage.id}
+                    type="button"
+                    onClick={() => setStageFilter(stage.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-xs transition ${
+                      isActive
+                        ? "bg-text text-bg border-text font-medium"
+                        : stage.id === "trash"
+                          ? "border-line bg-surface text-muted hover:text-red-400"
+                          : "border-line bg-surface text-muted hover:text-text"
+                    }`}
+                  >
+                    <span>{stage.label}</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.2 text-[10px] ${
+                        isActive
+                          ? "bg-bg/20 text-bg"
+                          : count > 0
+                            ? "bg-accent/15 text-accent"
+                            : "bg-bg text-faint"
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
             <span className="font-mono text-[10px] text-faint text-right">
-              {viewTrash
+              {isTrashView
                 ? "Auto-purges after 60 days"
                 : "Remotive · RemoteOK · Jobicy · Arbeitnow · Himalayas · The Muse · Working Nomads"}
             </span>
           </div>
 
-          {viewTrash && (
+          {isTrashView && (
             <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 font-mono text-xs text-amber-200">
               Deleted jobs stay here for 60 days so you can restore them anytime
               before permanent removal.
@@ -899,26 +949,30 @@ export default function HiveTab({ token, onBusyChange, onJobsChange }) {
           ) : displayedJobs.length === 0 ? (
             <div className="rounded-2xl border border-line bg-surface p-8 text-center space-y-2">
               <p className="font-display text-base text-text">
-                {viewTrash
+                {isTrashView
                   ? "Recently Deleted is empty"
-                  : "The Hive library is empty"}
+                  : stageFilter === "all"
+                    ? "The Hive library is empty"
+                    : "No jobs in this sequence yet"}
               </p>
               <p className="font-mono text-xs text-muted">
-                {viewTrash
+                {isTrashView
                   ? "Jobs you remove will appear here for 60 days."
-                  : "Enter any job title above, pick Remote, Onsite, or All, and click Search All Boards."}
+                  : stageFilter === "all"
+                    ? "Enter any job title above, pick Remote, Onsite, or All, and click Search All Boards."
+                    : "Switch stages above or scout/draft/apply to jobs to populate this sequence."}
               </p>
             </div>
           ) : (
             <div className="space-y-3">
               {displayedJobs.map((job) => {
-                const isSelected = !viewTrash && job.id === selectedJobId;
+                const isSelected = !isTrashView && job.id === selectedJobId;
                 const isScam = job.verdict === "SCAM";
                 return (
                   <div
                     key={job.id}
-                    onClick={() => !viewTrash && setSelectedJobId(job.id)}
-                    className={`${!viewTrash ? "cursor-pointer" : ""} rounded-2xl border p-5 transition-all space-y-3 ${
+                    onClick={() => !isTrashView && setSelectedJobId(job.id)}
+                    className={`${!isTrashView ? "cursor-pointer" : ""} rounded-2xl border p-5 transition-all space-y-3 ${
                       isSelected
                         ? "border-accent bg-surface shadow-md"
                         : "border-line bg-surface/70 hover:border-accent/50"
@@ -930,7 +984,7 @@ export default function HiveTab({ token, onBusyChange, onJobsChange }) {
                           <span className="rounded-md border border-line bg-bg px-2 py-0.5 font-mono text-[10px] text-accent">
                             {job.source}
                           </span>
-                          {viewTrash && (
+                          {isTrashView && (
                             <span className="rounded-md border border-red-500/40 bg-red-500/15 px-2 py-0.5 font-mono text-[10px] text-red-300">
                               {job.daysRemaining ?? 60} DAYS LEFT
                             </span>
@@ -959,7 +1013,7 @@ export default function HiveTab({ token, onBusyChange, onJobsChange }) {
                         </p>
                       </div>
 
-                      {viewTrash ? (
+                      {isTrashView ? (
                         <div className="flex items-center gap-1.5 shrink-0">
                           <button
                             type="button"
@@ -1010,7 +1064,7 @@ export default function HiveTab({ token, onBusyChange, onJobsChange }) {
                       </p>
                     )}
 
-                    {!viewTrash && (
+                    {!isTrashView && (
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                         <button
                           type="button"
@@ -1195,8 +1249,7 @@ export default function HiveTab({ token, onBusyChange, onJobsChange }) {
 
             <p className="font-mono text-[11px] text-muted leading-relaxed">
               Log an employer reply or run an inbox check — Reporter Bee will
-              update the status and email a summary to{" "}
-              <span className="text-text">darylhans22@gmail.com</span>.
+              update the status and dispatch an alert summary.
             </p>
 
             <input
