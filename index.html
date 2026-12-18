@@ -12,6 +12,21 @@
       name="description"
       content="Daryl Hans Ocao — Web Developer. High-converting websites, custom web solutions, and automation systems."
     />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("portfolio_theme");
+          var theme =
+            saved ||
+            (window.matchMedia("(prefers-color-scheme: light)").matches
+              ? "light"
+              : "dark");
+          document.documentElement.setAttribute("data-theme", theme);
+        } catch (e) {
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { profile } from "../content";
 import { useContactModal } from "../context/ContactModalContext";
+import ThemeToggle from "./ThemeToggle";
 
 const links = [
   {
@@ -93,7 +94,7 @@ export default function Nav() {
         onMouseEnter={() => setExpanded(true)}
         onMouseLeave={() => setExpanded(false)}
         className={`hidden md:flex flex-col fixed inset-y-0 left-0 z-40 bg-bg/95 backdrop-blur-md border-r border-line transition-[width] duration-300 ease-out ${
-          expanded ? "w-64 shadow-2xl shadow-black/60" : "w-16"
+          expanded ? "w-64 shadow-2xl shadow-black/20" : "w-16"
         }`}
       >
         <a
@@ -161,8 +162,9 @@ export default function Nav() {
           })}
         </ul>
 
-        {/* Bottom Quick Action */}
-        <div className="p-2 border-t border-line">
+        {/* Bottom Theme Toggle & Quick Action */}
+        <div className="p-2 border-t border-line space-y-2">
+          <ThemeToggle expanded={expanded} />
           <button
             type="button"
             onClick={openContactModal}
@@ -199,15 +201,19 @@ export default function Nav() {
             <span className="h-2 w-2 rounded-full bg-accent" />
             <span>{profile.name}</span>
           </a>
-          <button
-            type="button"
-            aria-label={mobileOpen ? "Close menu" : "Open menu"}
-            aria-expanded={mobileOpen}
-            onClick={() => setMobileOpen((v) => !v)}
-            className="p-1.5 rounded-lg border border-line bg-surface text-text"
-          >
-            {mobileOpen ? <X size={20} /> : <Menu size={20} />}
-          </button>
+
+          <div className="flex items-center gap-2">
+            <ThemeToggle compact />
+            <button
+              type="button"
+              aria-label={mobileOpen ? "Close menu" : "Open menu"}
+              aria-expanded={mobileOpen}
+              onClick={() => setMobileOpen((v) => !v)}
+              className="p-1.5 rounded-lg border border-line bg-surface text-text"
+            >
+              {mobileOpen ? <X size={20} /> : <Menu size={20} />}
+            </button>
+          </div>
         </nav>
 
         {mobileOpen && (
