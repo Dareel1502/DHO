@@ -5,35 +5,69 @@
 /* Default: Dark / Night Mode */
 :root,
 [data-theme="dark"] {
+  --color-bg: 10 10 12; /* #0a0a0c */
+  --color-surface: 19 19 22; /* #131316 */
+  --color-surface-2: 26 26 27; /* #1a1a1b */
+  --color-line: 39 39 42; /* #27272a */
+  --color-text: 244 244 245; /* #f4f4f5 */
+  --color-muted: 161 161 170; /* #a1a1aa */
+  --color-faint: 113 113 122; /* #71717a */
+  --color-accent: 245 158 11; /* #f59e0b */
+  --color-accent-dim: 92 65 38; /* #5c4126 */
+
+  /* Hero Grid & Orange Gradients (Dark) */
   --hero-grid-line: rgba(255, 255, 255, 0.08);
   --hero-glow-primary: radial-gradient(
     circle at 30% 30%,
     rgba(249, 115, 22, 0.32) 0%,
-    /* vibrant orange-500 */ rgba(245, 158, 11, 0.16) 42%,
-    /* warm amber-500 */ transparent 74%
+    rgba(245, 158, 11, 0.16) 42%,
+    transparent 74%
   );
   --hero-glow-secondary: radial-gradient(
     circle at 70% 65%,
     rgba(234, 88, 12, 0.28) 0%,
-    /* deep orange-600 */ rgba(194, 65, 12, 0.12) 48%,
-    /* burnt orange-700 */ transparent 78%
+    rgba(194, 65, 12, 0.12) 48%,
+    transparent 78%
   );
 }
 
+/* Light Mode (High-Contrast + Warm Architectural Palette) */
 [data-theme="light"] {
+  --color-bg: 244 243 239; /* #f4f3ef */
+  --color-surface: 255 255 255; /* #ffffff */
+  --color-surface-2: 238 236 230; /* #eeece6 */
+  --color-line: 214 211 209; /* #d6d3d1 */
+  --color-text: 15 23 42; /* #0f172a */
+  --color-muted: 51 65 85; /* #334155 */
+  --color-faint: 71 85 105; /* #475569 */
+  --color-accent: 180 83 9; /* #b45309 */
+  --color-accent-dim: 245 224 198; /* #f5e0c6 */
+
+  /* Hero Grid & Orange Gradients (Light) */
   --hero-grid-line: rgba(30, 41, 59, 0.09);
   --hero-glow-primary: radial-gradient(
     circle at 30% 30%,
     rgba(249, 115, 22, 0.22) 0%,
-    /* soft orange wash */ rgba(251, 146, 60, 0.12) 45%,
-    /* orange-400 */ transparent 75%
+    rgba(251, 146, 60, 0.12) 45%,
+    transparent 75%
   );
   --hero-glow-secondary: radial-gradient(
     circle at 70% 65%,
     rgba(217, 119, 6, 0.18) 0%,
-    /* amber-600 */ rgba(234, 88, 12, 0.08) 50%,
-    /* orange-600 */ transparent 78%
+    rgba(234, 88, 12, 0.08) 50%,
+    transparent 78%
   );
+}
+
+@layer base {
+  html,
+  body {
+    background-color: rgb(var(--color-bg));
+    color: rgb(var(--color-text));
+    transition:
+      background-color 0.25s ease,
+      color 0.25s ease;
+  }
 }
 
 @layer components {
@@ -51,4 +85,22 @@
   .hero-glow-secondary {
     background: var(--hero-glow-secondary);
   }
+}
+
+/* Light-mode readability fixes for hardcoded dark-only Tailwind colors */
+[data-theme="light"] .text-emerald-400 {
+  color: #047857 !important;
+}
+[data-theme="light"] .text-red-400 {
+  color: #b91c1c !important;
+}
+[data-theme="light"] .shadow-black\/70,
+[data-theme="light"] .shadow-black\/80 {
+  --tw-shadow-color: rgba(15, 23, 42, 0.16) !important;
+}
+
+/* Invert white SimpleIcons (Next.js, Vercel) in light mode */
+[data-theme="light"] img[src*="nextdotjs/FFFFFF"],
+[data-theme="light"] img[src*="vercel/FFFFFF"] {
+  filter: invert(1);
 }
