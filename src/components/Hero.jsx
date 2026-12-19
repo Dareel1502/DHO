@@ -16,12 +16,12 @@ export default function Hero() {
   return (
     <section
       id="top"
-      className="relative overflow-hidden border-b border-line/70 w-full"
+      className="relative overflow-hidden border-b border-line/70 w-full bg-bg"
     >
-      {/* Full-Bleed Theme-Aware Architectural Grid */}
+      {/* Full-Bleed Architectural Grid (Dark vs Light colors via CSS vars) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 hero-grid-bg"
+        className="pointer-events-none absolute inset-0 z-0 hero-grid-bg"
         style={{
           maskImage:
             "radial-gradient(ellipse 95% 85% at 50% 45%, #000 55%, transparent 100%)",
@@ -30,13 +30,17 @@ export default function Hero() {
         }}
       />
 
-      {/* Wide Theme-Aware Ambient Glow */}
+      {/* Wide Ambient Glows (Dark vs Light colors) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 hero-glow-bg"
+        className="pointer-events-none absolute -top-32 left-1/4 z-0 h-[28rem] w-[28rem] -translate-x-1/2 rounded-full blur-[140px] hero-glow-primary"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-0 right-12 z-0 h-96 w-96 rounded-full blur-[120px] hero-glow-secondary"
       />
 
-      <div className="w-full max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-16 pt-28 pb-20 sm:pt-36 sm:pb-28">
+      <div className="relative z-10 w-full max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-16 pt-28 pb-20 sm:pt-36 sm:pb-28">
         <div className="grid lg:grid-cols-12 gap-10 xl:gap-14 items-center">
           {/* Left Column: 7 cols */}
           <div className="lg:col-span-7">
@@ -110,7 +114,7 @@ export default function Hero() {
 
           {/* Right Column: 5 cols */}
           <div className="lg:col-span-5">
-            <div className="rounded-2xl bg-surface/90 backdrop-blur-md border border-line p-6 sm:p-7 shadow-2xl shadow-black/15 space-y-5">
+            <div className="rounded-2xl bg-surface/85 backdrop-blur-md border border-line p-6 sm:p-7 shadow-2xl shadow-black/20 space-y-5">
               <div className="flex items-center justify-between border-b border-line pb-4">
                 <div className="flex items-center gap-2 font-mono text-xs text-text">
                   <Terminal size={14} className="text-accent" />
