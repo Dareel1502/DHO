@@ -18,16 +18,11 @@ export default function Hero() {
       id="top"
       className="relative overflow-hidden border-b border-line/70 w-full"
     >
-      {/* Full-Bleed Architectural Grid */}
+      {/* Full-Bleed Theme-Aware Architectural Grid */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10"
+        className="pointer-events-none absolute inset-0 -z-10 hero-grid-bg"
         style={{
-          backgroundImage: `
-            linear-gradient(to right, rgba(128, 128, 128, 0.08) 1px, transparent 1px),
-            linear-gradient(to bottom, rgba(128, 128, 128, 0.08) 1px, transparent 1px)
-          `,
-          backgroundSize: "56px 56px",
           maskImage:
             "radial-gradient(ellipse 95% 85% at 50% 45%, #000 55%, transparent 100%)",
           WebkitMaskImage:
@@ -35,14 +30,10 @@ export default function Hero() {
         }}
       />
 
-      {/* Wide Ambient Glows */}
+      {/* Wide Theme-Aware Ambient Glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-32 left-1/4 -z-10 h-[28rem] w-[28rem] -translate-x-1/2 rounded-full bg-accent/10 blur-[140px]"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute bottom-0 right-12 -z-10 h-96 w-96 rounded-full bg-accent/5 blur-[120px]"
+        className="pointer-events-none absolute inset-0 -z-10 hero-glow-bg"
       />
 
       <div className="w-full max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-16 pt-28 pb-20 sm:pt-36 sm:pb-28">
@@ -119,7 +110,7 @@ export default function Hero() {
 
           {/* Right Column: 5 cols */}
           <div className="lg:col-span-5">
-            <div className="rounded-2xl bg-surface/85 backdrop-blur-md border border-line p-6 sm:p-7 shadow-2xl shadow-black/40 space-y-5">
+            <div className="rounded-2xl bg-surface/90 backdrop-blur-md border border-line p-6 sm:p-7 shadow-2xl shadow-black/15 space-y-5">
               <div className="flex items-center justify-between border-b border-line pb-4">
                 <div className="flex items-center gap-2 font-mono text-xs text-text">
                   <Terminal size={14} className="text-accent" />
