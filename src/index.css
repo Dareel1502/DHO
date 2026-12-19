@@ -1,21 +1,6 @@
-@import "tailwindcss";
-
-@theme {
-  --color-bg: rgb(var(--color-bg) / <alpha-value>);
-  --color-surface: rgb(var(--color-surface) / <alpha-value>);
-  --color-surface-2: rgb(var(--color-surface-2) / <alpha-value>);
-  --color-line: rgb(var(--color-line) / <alpha-value>);
-  --color-text: rgb(var(--color-text) / <alpha-value>);
-  --color-muted: rgb(var(--color-muted) / <alpha-value>);
-  --color-faint: rgb(var(--color-faint) / <alpha-value>);
-  --color-accent: rgb(var(--color-accent) / <alpha-value>);
-  --color-accent-dim: rgb(var(--color-accent-dim) / <alpha-value>);
-
-  --font-display: "Fraunces", ui-serif, serif;
-  --font-body: "IBM Plex Sans", system-ui, sans-serif;
-  --font-mono: "Space Mono", ui-monospace, monospace;
-  --max-width-content: 42rem;
-}
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
 /* Default: Dark / Night Mode */
 :root,
@@ -30,7 +15,6 @@
   --color-accent: 245 158 11; /* #f59e0b (Amber 500) */
   --color-accent-dim: 92 65 38; /* #5c4126 */
 
-  /* Hero Grid & Radial Glow (Dark) */
   --hero-grid-color: rgba(255, 255, 255, 0.045);
   --hero-glow-primary: rgba(245, 158, 11, 0.14);
   --hero-glow-secondary: rgba(245, 158, 11, 0.05);
@@ -38,51 +22,61 @@
 
 /* Light Mode (High-Contrast + Warm Architectural Palette) */
 [data-theme="light"] {
-  --color-bg: 244 243 239; /* #f4f3ef (warm paper gray) */
+  --color-bg: 244 243 239; /* #f4f3ef */
   --color-surface: 255 255 255; /* #ffffff */
   --color-surface-2: 238 236 230; /* #eeece6 */
-  --color-line: 214 211 209; /* #d6d3d1 (crisp warm stone border) */
-  --color-text: 15 23 42; /* #0f172a (deep slate ink) */
-  --color-muted: 51 65 85; /* #334155 (strong readable slate) */
-  --color-faint: 71 85 105; /* #475569 (darker for legibility) */
-  --color-accent: 180 83 9; /* #b45309 (rich burnt amber, WCAG AA+) */
+  --color-line: 214 211 209; /* #d6d3d1 */
+  --color-text: 15 23 42; /* #0f172a */
+  --color-muted: 51 65 85; /* #334155 */
+  --color-faint: 71 85 105; /* #475569 */
+  --color-accent: 180 83 9; /* #b45309 */
   --color-accent-dim: 245 224 198; /* #f5e0c6 */
 
-  /* Hero Grid & Radial Glow (Light) */
   --hero-grid-color: rgba(15, 23, 42, 0.06);
   --hero-glow-primary: rgba(180, 83, 9, 0.12);
   --hero-glow-secondary: rgba(217, 119, 6, 0.07);
 }
 
-/* Hero Grid Pattern (adapts automatically to theme) */
-.hero-grid-bg {
-  background-image:
-    linear-gradient(to right, var(--hero-grid-color) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--hero-grid-color) 1px, transparent 1px);
-  background-size: 48px 48px;
+@layer base {
+  html,
+  body {
+    background-color: rgb(var(--color-bg));
+    color: rgb(var(--color-text));
+    transition:
+      background-color 0.25s ease,
+      color 0.25s ease;
+  }
 }
 
-/* Hero Radial Gradient Glow (adapts automatically to theme) */
-.hero-glow-bg {
-  background:
-    radial-gradient(
-      circle at 20% 20%,
-      var(--hero-glow-primary),
-      transparent 55%
-    ),
-    radial-gradient(
-      circle at 80% 35%,
-      var(--hero-glow-secondary),
-      transparent 50%
-    );
+@layer components {
+  .hero-grid-bg {
+    background-image:
+      linear-gradient(to right, var(--hero-grid-color) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--hero-grid-color) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+
+  .hero-glow-bg {
+    background:
+      radial-gradient(
+        circle at 20% 20%,
+        var(--hero-glow-primary),
+        transparent 55%
+      ),
+      radial-gradient(
+        circle at 80% 35%,
+        var(--hero-glow-secondary),
+        transparent 50%
+      );
+  }
 }
 
 /* Light-mode readability fixes for hardcoded dark-only Tailwind colors */
 [data-theme="light"] .text-emerald-400 {
-  color: #047857 !important; /* emerald-700 */
+  color: #047857 !important;
 }
 [data-theme="light"] .text-red-400 {
-  color: #b91c1c !important; /* red-700 */
+  color: #b91c1c !important;
 }
 [data-theme="light"] .shadow-black\/70,
 [data-theme="light"] .shadow-black\/80 {
