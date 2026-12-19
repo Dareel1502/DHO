@@ -1,90 +1,49 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
-/* Default: Dark / Night Mode */
 :root,
 [data-theme="dark"] {
-  --color-bg: 10 10 12; /* #0a0a0c */
-  --color-surface: 19 19 22; /* #131316 */
-  --color-surface-2: 26 26 27; /* #1a1a1b */
-  --color-line: 39 39 42; /* #27272a */
-  --color-text: 244 244 245; /* #f4f4f5 */
-  --color-muted: 161 161 170; /* #a1a1aa */
-  --color-faint: 113 113 122; /* #71717a */
-  --color-accent: 245 158 11; /* #f59e0b (Amber 500) */
-  --color-accent-dim: 92 65 38; /* #5c4126 */
-
-  --hero-grid-color: rgba(255, 255, 255, 0.045);
-  --hero-glow-primary: rgba(245, 158, 11, 0.14);
-  --hero-glow-secondary: rgba(245, 158, 11, 0.05);
+  --hero-grid-line: rgba(128, 128, 128, 0.09);
+  --hero-glow-primary: radial-gradient(
+    circle at 35% 35%,
+    rgba(245, 158, 11, 0.28) 0%,
+    rgba(217, 143, 62, 0.12) 45%,
+    transparent 75%
+  );
+  --hero-glow-secondary: radial-gradient(
+    circle at 65% 65%,
+    rgba(120, 53, 15, 0.34) 0%,
+    rgba(245, 158, 11, 0.08) 50%,
+    transparent 78%
+  );
 }
 
-/* Light Mode (High-Contrast + Warm Architectural Palette) */
 [data-theme="light"] {
-  --color-bg: 244 243 239; /* #f4f3ef */
-  --color-surface: 255 255 255; /* #ffffff */
-  --color-surface-2: 238 236 230; /* #eeece6 */
-  --color-line: 214 211 209; /* #d6d3d1 */
-  --color-text: 15 23 42; /* #0f172a */
-  --color-muted: 51 65 85; /* #334155 */
-  --color-faint: 71 85 105; /* #475569 */
-  --color-accent: 180 83 9; /* #b45309 */
-  --color-accent-dim: 245 224 198; /* #f5e0c6 */
-
-  --hero-grid-color: rgba(15, 23, 42, 0.06);
-  --hero-glow-primary: rgba(180, 83, 9, 0.12);
-  --hero-glow-secondary: rgba(217, 119, 6, 0.07);
-}
-
-@layer base {
-  html,
-  body {
-    background-color: rgb(var(--color-bg));
-    color: rgb(var(--color-text));
-    transition:
-      background-color 0.25s ease,
-      color 0.25s ease;
-  }
+  --hero-grid-line: rgba(30, 41, 59, 0.09);
+  --hero-glow-primary: radial-gradient(
+    circle at 35% 35%,
+    rgba(180, 83, 9, 0.22) 0%,
+    rgba(217, 119, 6, 0.1) 48%,
+    transparent 76%
+  );
+  --hero-glow-secondary: radial-gradient(
+    circle at 65% 65%,
+    rgba(14, 116, 144, 0.16) 0%,
+    rgba(100, 116, 139, 0.06) 52%,
+    transparent 78%
+  );
 }
 
 @layer components {
   .hero-grid-bg {
     background-image:
-      linear-gradient(to right, var(--hero-grid-color) 1px, transparent 1px),
-      linear-gradient(to bottom, var(--hero-grid-color) 1px, transparent 1px);
-    background-size: 48px 48px;
+      linear-gradient(to right, var(--hero-grid-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--hero-grid-line) 1px, transparent 1px);
+    background-size: 56px 56px;
   }
 
-  .hero-glow-bg {
-    background:
-      radial-gradient(
-        circle at 20% 20%,
-        var(--hero-glow-primary),
-        transparent 55%
-      ),
-      radial-gradient(
-        circle at 80% 35%,
-        var(--hero-glow-secondary),
-        transparent 50%
-      );
+  .hero-glow-primary {
+    background: var(--hero-glow-primary);
   }
-}
 
-/* Light-mode readability fixes for hardcoded dark-only Tailwind colors */
-[data-theme="light"] .text-emerald-400 {
-  color: #047857 !important;
-}
-[data-theme="light"] .text-red-400 {
-  color: #b91c1c !important;
-}
-[data-theme="light"] .shadow-black\/70,
-[data-theme="light"] .shadow-black\/80 {
-  --tw-shadow-color: rgba(15, 23, 42, 0.16) !important;
-}
-
-/* Invert white SimpleIcons (Next.js, Vercel) in light mode */
-[data-theme="light"] img[src*="nextdotjs/FFFFFF"],
-[data-theme="light"] img[src*="vercel/FFFFFF"] {
-  filter: invert(1);
+  .hero-glow-secondary {
+    background: var(--hero-glow-secondary);
+  }
 }

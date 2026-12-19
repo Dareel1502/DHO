@@ -30,6 +30,16 @@ export default function Hero() {
         }}
       />
 
+      {/* Full-Hero Gradient Wash (Dark vs Light colors via CSS vars) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-0 opacity-80"
+        style={{
+          background:
+            "linear-gradient(135deg, var(--hero-glow-primary), transparent 45%, var(--hero-glow-secondary))",
+        }}
+      />
+
       {/* Wide Ambient Glows (Dark vs Light colors) */}
       <div
         aria-hidden="true"
