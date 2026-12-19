@@ -1,33 +1,38 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Default: Dark / Night Mode */
 :root,
 [data-theme="dark"] {
-  --hero-grid-line: rgba(128, 128, 128, 0.09);
+  --hero-grid-line: rgba(255, 255, 255, 0.08);
   --hero-glow-primary: radial-gradient(
-    circle at 35% 35%,
-    rgba(245, 158, 11, 0.28) 0%,
-    rgba(217, 143, 62, 0.12) 45%,
-    transparent 75%
+    circle at 30% 30%,
+    rgba(249, 115, 22, 0.32) 0%,
+    /* vibrant orange-500 */ rgba(245, 158, 11, 0.16) 42%,
+    /* warm amber-500 */ transparent 74%
   );
   --hero-glow-secondary: radial-gradient(
-    circle at 65% 65%,
-    rgba(120, 53, 15, 0.34) 0%,
-    rgba(245, 158, 11, 0.08) 50%,
-    transparent 78%
+    circle at 70% 65%,
+    rgba(234, 88, 12, 0.28) 0%,
+    /* deep orange-600 */ rgba(194, 65, 12, 0.12) 48%,
+    /* burnt orange-700 */ transparent 78%
   );
 }
 
 [data-theme="light"] {
   --hero-grid-line: rgba(30, 41, 59, 0.09);
   --hero-glow-primary: radial-gradient(
-    circle at 35% 35%,
-    rgba(180, 83, 9, 0.22) 0%,
-    rgba(217, 119, 6, 0.1) 48%,
-    transparent 76%
+    circle at 30% 30%,
+    rgba(249, 115, 22, 0.22) 0%,
+    /* soft orange wash */ rgba(251, 146, 60, 0.12) 45%,
+    /* orange-400 */ transparent 75%
   );
   --hero-glow-secondary: radial-gradient(
-    circle at 65% 65%,
-    rgba(14, 116, 144, 0.16) 0%,
-    rgba(100, 116, 139, 0.06) 52%,
-    transparent 78%
+    circle at 70% 65%,
+    rgba(217, 119, 6, 0.18) 0%,
+    /* amber-600 */ rgba(234, 88, 12, 0.08) 50%,
+    /* orange-600 */ transparent 78%
   );
 }
 
