@@ -6,6 +6,8 @@ import {
   CheckCircle2,
   Cpu,
   Globe,
+  FileText,
+  Download,
 } from "lucide-react";
 import { profile, capabilities } from "../content";
 import { useContactModal } from "../context/ContactModalContext";
@@ -119,6 +121,27 @@ export default function Hero() {
                   Book a Call
                 </a>
               )}
+
+              {/* View Resume in new tab */}
+              <a
+                href="/Ocao%20,%20Daryl%20Hans%20-%20Resume.pdf"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-surface/90 backdrop-blur-sm border border-line text-text font-medium text-sm hover:border-accent hover:text-accent transition-colors"
+              >
+                <FileText size={15} />
+                View Resume
+              </a>
+
+              {/* Direct PDF download */}
+              <a
+                href="/Ocao%20,%20Daryl%20Hans%20-%20Resume.pdf"
+                download="Ocao , Daryl Hans - Resume.pdf"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-full border border-line text-muted text-sm hover:border-accent hover:text-accent transition-colors"
+              >
+                <Download size={15} />
+                Download CV
+              </a>
             </div>
           </div>
 
@@ -181,7 +204,7 @@ export default function Hero() {
 
               <div className="pt-2 border-t border-line flex items-center justify-between font-mono text-[11px] text-faint">
                 <span>STACK: REACT · GHL · MAKE · N8N</span>
-                <span className="text-accent">LATENCY &lt; 40s LAUNCH</span>
+                <span className="text-accent">LATENCY {"<"} 40s LAUNCH</span>
               </div>
             </div>
           </div>
