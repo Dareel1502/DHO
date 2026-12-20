@@ -28,7 +28,7 @@ export default function Services() {
         {services.map((service, i) => (
           <div
             key={service.name}
-            className="rounded-2xl bg-surface/65 border border-line p-6 sm:p-8 flex flex-col justify-between gap-6 hover:border-accent/50 transition-colors"
+            className="rounded-2xl bg-surface/95 border border-line p-6 sm:p-8 flex flex-col justify-between gap-6 hover:border-accent/50 transition-colors"
           >
             <div>
               <div className="flex items-center justify-between gap-2 mb-5">
@@ -48,11 +48,11 @@ export default function Services() {
               </p>
             </div>
 
-            <ul className="flex flex-wrap gap-1.5 pt-4 border-t border-line/60">
+            <ul className="flex flex-wrap gap-1.5 pt-4 border-t border-line">
               {service.items.map((item) => (
                 <li
                   key={item}
-                  className="font-mono text-[11px] text-muted bg-bg/80 border border-line rounded-full px-3 py-1"
+                  className="font-mono text-[11px] text-muted bg-bg border border-line rounded-full px-3 py-1"
                 >
                   {item}
                 </li>

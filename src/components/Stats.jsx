@@ -13,7 +13,7 @@ export default function Stats() {
         {stats.map((stat, idx) => (
           <div
             key={stat.label}
-            className="rounded-2xl bg-surface/60 border border-line p-6 sm:p-7 flex items-center justify-between hover:border-accent/50 transition-colors"
+            className="rounded-2xl bg-surface/95 border border-line p-6 sm:p-7 flex items-center justify-between hover:border-accent/50 transition-colors"
           >
             <div>
               <p className="font-display text-3xl sm:text-4xl xl:text-5xl text-text tracking-tight">
@@ -23,7 +23,7 @@ export default function Stats() {
                 {stat.label}
               </p>
             </div>
-            <span className="font-mono text-xs text-faint border border-line bg-bg/80 rounded-lg px-3 py-1">
+            <span className="font-mono text-xs text-faint border border-line bg-bg rounded-lg px-3 py-1">
               0{idx + 1}
             </span>
           </div>

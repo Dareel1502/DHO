@@ -13,10 +13,22 @@ import About from "./components/About";
 import Contact from "./components/Contact";
 import Footer from "./components/Footer";
 import ContactModal from "./components/ContactModal";
-import AIChat from "./components/AIChat";
 import PortfolioBot from "./components/PortfolioBot";
 import AdminPanel from "./components/AdminPanel";
 import { trackEvent } from "./utils/tracker";
+
+/*
+ * Always start in Dark Mode on every visit.
+ * Visitors can still switch to Light Mode with the toggle.
+ */
+function initializePortfolioTheme() {
+  if (typeof document === "undefined") return;
+
+  document.documentElement.setAttribute("data-theme", "dark");
+  document.documentElement.style.colorScheme = "dark";
+}
+
+initializePortfolioTheme();
 
 function isAdminUrl() {
   const path = window.location.pathname.replace(/\/+$/, "");
@@ -26,14 +38,14 @@ function isAdminUrl() {
 export default function App() {
   const [adminMode, setAdminMode] = useState(() => isAdminUrl());
 
-  // Listen for browser Back/Forward navigation between "/" and "/admin"
+  // Listen for browser Back/Forward navigation between "/" and "/admin".
   useEffect(() => {
     const handlePopState = () => setAdminMode(isAdminUrl());
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
 
-  // Log unique visitor session once & track outbound link clicks
+  // Log unique visitor session once & track outbound link clicks.
   useEffect(() => {
     if (isAdminUrl()) return;
 
@@ -94,7 +106,6 @@ export default function App() {
         </div>
       </div>
       <ContactModal />
-
       <PortfolioBot />
     </ContactModalProvider>
   );

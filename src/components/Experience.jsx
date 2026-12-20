@@ -27,7 +27,7 @@ export default function Experience() {
         {experience.map((item, idx) => (
           <article
             key={`${item.role}-${item.period}`}
-            className="rounded-2xl bg-surface/65 border border-line p-6 sm:p-8 flex flex-col justify-between gap-6 hover:border-accent/50 transition-colors"
+            className="rounded-2xl bg-surface/95 border border-line p-6 sm:p-8 flex flex-col justify-between gap-6 hover:border-accent/50 transition-colors"
           >
             <div>
               <div className="flex items-center justify-between gap-2 mb-5">
@@ -51,7 +51,7 @@ export default function Experience() {
             </div>
 
             {item.highlights?.length > 0 && (
-              <ul className="space-y-2.5 pt-4 border-t border-line/60">
+              <ul className="space-y-2.5 pt-4 border-t border-line">
                 {item.highlights.map((point) => (
                   <li
                     key={point}

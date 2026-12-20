@@ -2,9 +2,11 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Default: Dark / Night Mode */
+/* Default: Dark / Night Mode. This palette is intentionally unchanged. */
 :root,
 [data-theme="dark"] {
+  color-scheme: dark;
+
   --color-bg: 10 10 12; /* #0a0a0c */
   --color-surface: 19 19 22; /* #131316 */
   --color-surface-2: 26 26 27; /* #1a1a1b */
@@ -15,24 +17,25 @@
   --color-accent: 245 158 11; /* #f59e0b */
   --color-accent-dim: 92 65 38; /* #5c4126 */
 
-  /* Hero Grid & Orange Gradients (Dark) */
-  --hero-grid-line: rgba(255, 255, 255, 0.08);
+  --hero-grid-line: rgba(228, 228, 231, 0.08);
   --hero-glow-primary: radial-gradient(
-    circle at 30% 30%,
-    rgba(249, 115, 22, 0.32) 0%,
-    rgba(245, 158, 11, 0.16) 42%,
+    circle,
+    rgba(249, 115, 22, 0.24) 0%,
+    rgba(245, 158, 11, 0.1) 48%,
     transparent 74%
   );
   --hero-glow-secondary: radial-gradient(
-    circle at 70% 65%,
-    rgba(234, 88, 12, 0.28) 0%,
-    rgba(194, 65, 12, 0.12) 48%,
-    transparent 78%
+    circle,
+    rgba(234, 88, 12, 0.2) 0%,
+    rgba(194, 65, 12, 0.08) 52%,
+    transparent 76%
   );
 }
 
-/* Light Mode (High-Contrast + Warm Architectural Palette) */
+/* Light Mode: warm stone canvas, clean white surfaces, dark readable text. */
 [data-theme="light"] {
+  color-scheme: light;
+
   --color-bg: 244 243 239; /* #f4f3ef */
   --color-surface: 255 255 255; /* #ffffff */
   --color-surface-2: 238 236 230; /* #eeece6 */
@@ -43,19 +46,19 @@
   --color-accent: 180 83 9; /* #b45309 */
   --color-accent-dim: 245 224 198; /* #f5e0c6 */
 
-  /* Hero Grid & Orange Gradients (Light) */
-  --hero-grid-line: rgba(30, 41, 59, 0.09);
+  /* Black grid lines for the Hero, with the same orange glow as Dark Mode. */
+  --hero-grid-line: rgba(0, 0, 0, 0.1);
   --hero-glow-primary: radial-gradient(
-    circle at 30% 30%,
-    rgba(249, 115, 22, 0.22) 0%,
-    rgba(251, 146, 60, 0.12) 45%,
-    transparent 75%
+    circle,
+    rgba(249, 115, 22, 0.24) 0%,
+    rgba(245, 158, 11, 0.1) 48%,
+    transparent 74%
   );
   --hero-glow-secondary: radial-gradient(
-    circle at 70% 65%,
-    rgba(217, 119, 6, 0.18) 0%,
-    rgba(234, 88, 12, 0.08) 50%,
-    transparent 78%
+    circle,
+    rgba(234, 88, 12, 0.2) 0%,
+    rgba(194, 65, 12, 0.08) 52%,
+    transparent 76%
   );
 }
 
@@ -65,8 +68,24 @@
     background-color: rgb(var(--color-bg));
     color: rgb(var(--color-text));
     transition:
-      background-color 0.25s ease,
-      color 0.25s ease;
+      background-color 0.2s ease,
+      color 0.2s ease;
+  }
+
+  body {
+    min-width: 320px;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    color-scheme: inherit;
+  }
+
+  ::selection {
+    background: rgb(var(--color-accent) / 0.25);
+    color: rgb(var(--color-text));
   }
 }
 
@@ -87,20 +106,74 @@
   }
 }
 
-/* Light-mode readability fixes for hardcoded dark-only Tailwind colors */
+/* Light-mode readability fixes for utility colors used in existing components. */
 [data-theme="light"] .text-emerald-400 {
   color: #047857 !important;
 }
+
 [data-theme="light"] .text-red-400 {
   color: #b91c1c !important;
 }
-[data-theme="light"] .shadow-black\/70,
-[data-theme="light"] .shadow-black\/80 {
-  --tw-shadow-color: rgba(15, 23, 42, 0.16) !important;
+
+[data-theme="light"] .placeholder\:text-faint::placeholder {
+  color: #64748b !important;
+  opacity: 1;
 }
 
-/* Invert white SimpleIcons (Next.js, Vercel) in light mode */
+[data-theme="light"] .shadow-black\/20,
+[data-theme="light"] .shadow-black\/40,
+[data-theme="light"] .shadow-black\/50,
+[data-theme="light"] .shadow-black\/70,
+[data-theme="light"] .shadow-black\/80 {
+  --tw-shadow-color: rgba(15, 23, 42, 0.12) !important;
+}
+
+/* Invert white SimpleIcons (Next.js, Vercel) for crisp ink contrast in light mode. */
+[data-theme="light"] .mono-tech-logo,
 [data-theme="light"] img[src*="nextdotjs/FFFFFF"],
 [data-theme="light"] img[src*="vercel/FFFFFF"] {
-  filter: invert(1);
+  filter: grayscale(1) invert(1) contrast(1.2) !important;
+}
+
+/* Keep reveal content visible in Light Mode while preserving its layout. */
+[data-theme="light"] .reveal,
+[data-theme="light"] .reveal.is-visible,
+[data-theme="light"] .reveal * {
+  opacity: 1;
+}
+
+/* Smooth theme switching ------------------------------------------------ */
+
+/* Modern browsers: the whole page crossfades between themes. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.45s;
+  animation-timing-function: ease;
+}
+
+/* Fallback for browsers without the View Transitions API. */
+.theme-transition,
+.theme-transition *,
+.theme-transition *::before,
+.theme-transition *::after {
+  transition:
+    background-color 0.4s ease,
+    color 0.4s ease,
+    border-color 0.4s ease,
+    fill 0.4s ease,
+    stroke 0.4s ease,
+    box-shadow 0.4s ease !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html,
+  body {
+    transition: none;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }

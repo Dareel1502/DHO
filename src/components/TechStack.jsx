@@ -37,6 +37,7 @@ const TECH_GROUPS = [
       {
         name: "Next.js",
         icon: "https://cdn.simpleicons.org/nextdotjs/FFFFFF",
+        monoLogo: true,
       },
       {
         name: "Tailwind CSS",
@@ -109,14 +110,8 @@ const TECH_GROUPS = [
           </svg>
         ),
       },
-      {
-        name: "Make",
-        icon: "https://cdn.simpleicons.org/make/6D00CC",
-      },
-      {
-        name: "n8n",
-        icon: "https://cdn.simpleicons.org/n8n/EA4B71",
-      },
+      { name: "Make", icon: "https://cdn.simpleicons.org/make/6D00CC" },
+      { name: "n8n", icon: "https://cdn.simpleicons.org/n8n/EA4B71" },
       {
         name: "Gemini AI",
         icon: "https://cdn.simpleicons.org/googlegemini/8E75B2",
@@ -124,6 +119,7 @@ const TECH_GROUPS = [
       {
         name: "Vercel",
         icon: "https://cdn.simpleicons.org/vercel/FFFFFF",
+        monoLogo: true,
       },
       {
         name: "Cloudflare",
@@ -140,7 +136,7 @@ const TECH_GROUPS = [
 export default function TechStack() {
   return (
     <div className="w-full max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-16 pb-20 sm:pb-28">
-      <div className="rounded-2xl border border-line bg-surface/65 p-6 sm:p-8 transition-colors duration-300 hover:border-accent/50">
+      <div className="rounded-2xl border border-line bg-surface/95 p-6 sm:p-8 transition-colors duration-300 hover:border-accent/50">
         <div className="flex flex-col sm:flex-row sm:items-start gap-4">
           <span className="inline-flex w-fit shrink-0 items-center justify-center rounded-lg border border-accent/25 bg-accent/10 px-2.5 py-1 font-mono text-xs font-medium text-accent">
             04
@@ -160,12 +156,11 @@ export default function TechStack() {
               {about.stackIntro}
             </p>
 
-            {/* 2x2 Wide Bento Grid for Stack Categories */}
-            <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-4 border-t border-line/70 pt-6">
+            <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-4 border-t border-line pt-6">
               {TECH_GROUPS.map((group) => (
                 <div
                   key={group.category}
-                  className="rounded-xl border border-line/70 bg-bg/50 p-4 space-y-3"
+                  className="rounded-xl border border-line bg-bg p-4 space-y-3"
                 >
                   <span className="block font-mono text-[11px] uppercase tracking-wider text-accent">
                     {group.category}
@@ -175,7 +170,7 @@ export default function TechStack() {
                     {group.items.map((tech) => (
                       <div
                         key={tech.name}
-                        className="group inline-flex items-center gap-2 rounded-full border border-line bg-surface/80 px-3.5 py-1.5 transition-all duration-300 hover:border-accent/50 hover:bg-surface"
+                        className="group inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-1.5 transition-all duration-300 hover:border-accent/50"
                       >
                         {tech.customIcon ? (
                           tech.customIcon
@@ -184,7 +179,9 @@ export default function TechStack() {
                             src={tech.icon}
                             alt={tech.name}
                             loading="lazy"
-                            className="h-4 w-4 object-contain grayscale contrast-125 brightness-75 opacity-75 transition-all duration-300 group-hover:grayscale-0 group-hover:contrast-100 group-hover:brightness-100 group-hover:opacity-100 group-hover:scale-110"
+                            className={`h-4 w-4 object-contain grayscale contrast-125 brightness-75 opacity-75 transition-all duration-300 group-hover:grayscale-0 group-hover:contrast-100 group-hover:brightness-100 group-hover:opacity-100 group-hover:scale-110 ${
+                              tech.monoLogo ? "mono-tech-logo" : ""
+                            }`}
                           />
                         )}
                         <span className="font-mono text-xs text-muted transition-colors duration-300 group-hover:text-text">

@@ -29,15 +29,15 @@ export default function Testimonials() {
         {testimonials.map((t) => (
           <figure
             key={t.name}
-            className="rounded-2xl bg-surface/65 border border-line p-6 sm:p-8 flex flex-col justify-between gap-6 hover:border-accent/45 transition-colors"
+            className="rounded-2xl bg-surface/95 border border-line p-6 sm:p-8 flex flex-col justify-between gap-6 hover:border-accent/45 transition-colors"
           >
             <div className="space-y-4">
-              <Quote size={20} className="text-accent/70" />
+              <Quote size={20} className="text-accent" />
               <blockquote className="font-display text-lg sm:text-xl text-text leading-relaxed">
                 "{t.quote}"
               </blockquote>
             </div>
-            <figcaption className="pt-4 border-t border-line/70 flex items-center justify-between gap-3">
+            <figcaption className="pt-4 border-t border-line flex items-center justify-between gap-3">
               <div>
                 <span className="font-medium text-sm text-text block">
                   {t.name}

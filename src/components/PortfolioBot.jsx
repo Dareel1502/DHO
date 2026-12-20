@@ -687,7 +687,7 @@ export default function PortfolioBot() {
                             setIsOpen(false);
                             openContactModal();
                           }}
-                          className="inline-flex items-center gap-1 font-mono text-[10px] px-2.5 py-1 rounded-full bg-accent text-bg font-medium hover:opacity-90 transition-opacity"
+                          className="inline-flex items-center gap-1 font-mono text-[10px] px-2.5 py-1 rounded-full bg-accent text-white font-medium hover:opacity-90 transition-opacity"
                         >
                           {msg.briefText ? "Send Brief" : "Hire Daryl"}
                           <ArrowUpRight size={11} />
@@ -765,7 +765,7 @@ export default function PortfolioBot() {
                 type="submit"
                 disabled={loading || !input.trim()}
                 aria-label="Send message"
-                className="shrink-0 w-8 h-8 rounded-full bg-text text-bg flex items-center justify-center disabled:opacity-40 hover:bg-accent transition-colors"
+                className="shrink-0 w-8 h-8 rounded-full bg-text text-bg flex items-center justify-center disabled:opacity-40 hover:bg-accent hover:text-white transition-colors"
               >
                 <Send size={13} />
               </button>
@@ -827,7 +827,7 @@ export default function PortfolioBot() {
             cy="60"
             rx={pose === "drag" || pose === "tumble" ? "8" : "13"}
             ry="2.5"
-            className="fill-black/30 transition-all duration-200"
+            className="fill-text/20 transition-all duration-200"
           />
 
           <line

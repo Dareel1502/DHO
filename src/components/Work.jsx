@@ -47,7 +47,6 @@ export default function Work() {
       ref={ref}
       className="reveal w-full max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-16 py-20 sm:py-28 border-t border-line"
     >
-      {/* Full-Width Section Header */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
         <div>
           <p className="font-mono text-xs text-accent mb-3">
@@ -69,8 +68,7 @@ export default function Work() {
         </div>
       </div>
 
-      {/* Category Filter Pills */}
-      <div className="flex flex-wrap items-center gap-2 mb-10 pb-6 border-b border-line/60">
+      <div className="flex flex-wrap items-center gap-2 mb-10 pb-6 border-b border-line">
         {filters.map((f) => {
           const isCurrent = active === f;
           return (
@@ -81,7 +79,7 @@ export default function Work() {
               className={`font-mono text-xs px-4 py-2 rounded-full border transition-all ${
                 isCurrent
                   ? "bg-text text-bg border-text font-medium shadow-sm"
-                  : "bg-surface/60 text-muted border-line hover:border-accent hover:text-accent"
+                  : "bg-surface text-muted border-line hover:border-accent hover:text-accent"
               }`}
             >
               {f}
@@ -90,7 +88,6 @@ export default function Work() {
         })}
       </div>
 
-      {/* Wide 3-Column Architectural Project Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
         {filtered.map((project, idx) => {
           const isSelected = selected?.domain === project.domain;
@@ -108,7 +105,7 @@ export default function Work() {
                   handleOpenProject(project, e);
                 }
               }}
-              className={`group text-left rounded-2xl bg-surface/65 border overflow-hidden transition-all duration-300 flex flex-col cursor-pointer ${
+              className={`group text-left rounded-2xl bg-surface/95 border overflow-hidden transition-all duration-300 flex flex-col cursor-pointer ${
                 isFeatured ? "md:col-span-2 xl:col-span-3" : ""
               } ${
                 isSelected
@@ -116,7 +113,6 @@ export default function Work() {
                   : "border-line hover:border-accent/60 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-black/40"
               }`}
             >
-              {/* Browser Top Chrome Bar */}
               <div className="px-4 py-2.5 bg-surface border-b border-line flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 shrink-0">
                   <span className="w-2.5 h-2.5 rounded-full bg-line group-hover:bg-accent transition-colors" />
@@ -129,7 +125,7 @@ export default function Work() {
                   )}
                 </div>
 
-                <div className="flex items-center gap-1.5 px-3 py-0.5 rounded-md bg-bg/90 border border-line/80 font-mono text-[11px] text-muted truncate max-w-[230px]">
+                <div className="flex items-center gap-1.5 px-3 py-0.5 rounded-md bg-bg border border-line font-mono text-[11px] text-muted truncate max-w-[230px]">
                   <Globe size={11} className="text-accent shrink-0" />
                   <span className="truncate">{project.domain}</span>
                 </div>
@@ -152,10 +148,9 @@ export default function Work() {
                 </div>
               </div>
 
-              {/* Architectural Blueprint Banner */}
               {project.image ? (
                 <div
-                  className="aspect-[16/9] bg-cover bg-center border-b border-line group-hover:scale-[1.015] transition-transform duration-300"
+                  className="aspect-[16/9] bg-surface-2 bg-cover bg-center border-b border-line group-hover:scale-[1.015] transition-transform duration-300"
                   style={{ backgroundImage: `url(${project.image})` }}
                 />
               ) : (
@@ -181,7 +176,6 @@ export default function Work() {
                 </div>
               )}
 
-              {/* Card Body */}
               <div className="p-6 flex-1 flex flex-col justify-between gap-5">
                 <div>
                   <h3 className="font-display text-lg sm:text-xl text-text group-hover:text-accent transition-colors mb-2">
@@ -197,12 +191,12 @@ export default function Work() {
                 </div>
 
                 {project.stack?.length > 0 && (
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-line/60">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-line">
                     <div className="flex flex-wrap gap-1.5">
                       {project.stack.map((tech) => (
                         <span
                           key={tech}
-                          className="font-mono text-[10px] text-muted bg-bg/80 border border-line rounded-md px-2.5 py-0.5"
+                          className="font-mono text-[10px] text-muted bg-bg border border-line rounded-md px-2.5 py-0.5"
                         >
                           {tech}
                         </span>

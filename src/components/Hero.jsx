@@ -20,45 +20,32 @@ export default function Hero() {
       id="top"
       className="relative overflow-hidden border-b border-line/70 w-full bg-bg"
     >
-      {/* Full-Bleed Architectural Grid (Dark vs Light colors via CSS vars) */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 z-0 hero-grid-bg"
         style={{
           maskImage:
-            "radial-gradient(ellipse 95% 85% at 50% 45%, #000 55%, transparent 100%)",
+            "radial-gradient(ellipse 90% 80% at 50% 45%, #000 45%, transparent 100%)",
           WebkitMaskImage:
-            "radial-gradient(ellipse 95% 85% at 50% 45%, #000 55%, transparent 100%)",
+            "radial-gradient(ellipse 90% 80% at 50% 45%, #000 45%, transparent 100%)",
         }}
       />
 
-      {/* Full-Hero Gradient Wash (Dark vs Light colors via CSS vars) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-0 opacity-80"
-        style={{
-          background:
-            "linear-gradient(135deg, var(--hero-glow-primary), transparent 45%, var(--hero-glow-secondary))",
-        }}
-      />
-
-      {/* Wide Ambient Glows (Dark vs Light colors) */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-32 left-1/4 z-0 h-[28rem] w-[28rem] -translate-x-1/2 rounded-full blur-[140px] hero-glow-primary"
+        className="pointer-events-none absolute -top-16 left-1/4 z-0 h-64 w-64 -translate-x-1/2 rounded-full blur-3xl hero-glow-primary"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-0 right-12 z-0 h-96 w-96 rounded-full blur-[120px] hero-glow-secondary"
+        className="pointer-events-none absolute bottom-4 right-16 z-0 h-56 w-56 rounded-full blur-3xl hero-glow-secondary"
       />
 
       <div className="relative z-10 w-full max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-16 pt-28 pb-20 sm:pt-36 sm:pb-28">
         <div className="grid lg:grid-cols-12 gap-10 xl:gap-14 items-center">
-          {/* Left Column: 7 cols */}
           <div className="lg:col-span-7">
             <div
               data-bot-spawn
-              className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-surface/90 backdrop-blur-sm border border-line mb-7"
+              className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-surface/95 backdrop-blur-sm border border-line mb-7"
             >
               <span className="relative flex h-2 w-2">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-75" />
@@ -85,7 +72,7 @@ export default function Hero() {
               {capabilities.map((cap) => (
                 <li
                   key={cap}
-                  className="font-mono text-xs text-muted bg-surface/80 backdrop-blur-sm border border-line rounded-full px-4 py-1.5 hover:border-accent/50 hover:text-text transition-colors"
+                  className="font-mono text-xs text-muted bg-surface/95 backdrop-blur-sm border border-line rounded-full px-4 py-1.5 hover:border-accent/50 hover:text-text transition-colors"
                 >
                   {cap}
                 </li>
@@ -95,7 +82,7 @@ export default function Hero() {
             <div className="flex flex-wrap items-center gap-3.5">
               <a
                 href="#work"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-text text-bg font-medium text-sm hover:bg-accent transition-colors"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-text text-bg font-medium text-sm hover:bg-accent hover:text-white transition-colors"
               >
                 <Sparkles size={15} />
                 Explore Projects
@@ -104,7 +91,7 @@ export default function Hero() {
               <button
                 type="button"
                 onClick={openContactModal}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-surface/90 backdrop-blur-sm border border-line text-text font-medium text-sm hover:border-accent hover:text-accent transition-colors"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-surface/95 backdrop-blur-sm border border-line text-text font-medium text-sm hover:border-accent hover:text-accent transition-colors"
               >
                 Get in Touch
                 <ArrowDownRight size={16} />
@@ -122,18 +109,16 @@ export default function Hero() {
                 </a>
               )}
 
-              {/* View Resume in new tab */}
               <a
                 href="/Ocao%20,%20Daryl%20Hans%20-%20Resume.pdf"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-surface/90 backdrop-blur-sm border border-line text-text font-medium text-sm hover:border-accent hover:text-accent transition-colors"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-surface/95 backdrop-blur-sm border border-line text-text font-medium text-sm hover:border-accent hover:text-accent transition-colors"
               >
                 <FileText size={15} />
                 View Resume
               </a>
 
-              {/* Direct PDF download */}
               <a
                 href="/Ocao%20,%20Daryl%20Hans%20-%20Resume.pdf"
                 download="Ocao , Daryl Hans - Resume.pdf"
@@ -145,9 +130,8 @@ export default function Hero() {
             </div>
           </div>
 
-          {/* Right Column: 5 cols */}
           <div className="lg:col-span-5">
-            <div className="rounded-2xl bg-surface/85 backdrop-blur-md border border-line p-6 sm:p-7 shadow-2xl shadow-black/20 space-y-5">
+            <div className="rounded-2xl bg-surface/95 backdrop-blur-md border border-line p-6 sm:p-7 shadow-2xl shadow-black/20 space-y-5">
               <div className="flex items-center justify-between border-b border-line pb-4">
                 <div className="flex items-center gap-2 font-mono text-xs text-text">
                   <Terminal size={14} className="text-accent" />

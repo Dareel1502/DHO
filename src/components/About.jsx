@@ -24,8 +24,7 @@ export default function About() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Bento Card: Narrative & Competencies (7 cols) */}
-        <div className="lg:col-span-7 rounded-2xl bg-surface/65 border border-line p-6 sm:p-8 flex flex-col justify-between gap-6">
+        <div className="lg:col-span-7 rounded-2xl bg-surface/95 border border-line p-6 sm:p-8 flex flex-col justify-between gap-6">
           <div className="space-y-4">
             <p className="font-display text-xl sm:text-2xl text-text leading-snug">
               {about.intro}
@@ -38,11 +37,11 @@ export default function About() {
             </p>
           </div>
 
-          <div className="pt-5 border-t border-line/60 flex flex-wrap items-center gap-3">
+          <div className="pt-5 border-t border-line flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={openContactModal}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-text text-bg font-medium text-sm hover:bg-accent transition-colors"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-text text-bg font-medium text-sm hover:bg-accent hover:text-white transition-colors"
             >
               Work With Me
               <ArrowUpRight size={15} />
@@ -53,7 +52,7 @@ export default function About() {
                 href={profile.resumeUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-line bg-bg/80 text-text text-sm hover:border-accent hover:text-accent transition-colors"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-line bg-bg text-text text-sm hover:border-accent hover:text-accent transition-colors"
               >
                 <FileText size={15} />
                 View Resume
@@ -62,14 +61,13 @@ export default function About() {
           </div>
         </div>
 
-        {/* Right Bento Card: Core Focus & Stack Snapshot (5 cols) */}
-        <div className="lg:col-span-5 rounded-2xl bg-surface/65 border border-line p-6 sm:p-8 flex flex-col justify-between gap-6">
+        <div className="lg:col-span-5 rounded-2xl bg-surface/95 border border-line p-6 sm:p-8 flex flex-col justify-between gap-6">
           <div className="space-y-4">
             <span className="font-mono text-xs uppercase tracking-wider text-accent block">
               How I Build
             </span>
 
-            <div className="rounded-xl bg-bg/80 border border-line p-4 flex items-start gap-3">
+            <div className="rounded-xl bg-bg border border-line p-4 flex items-start gap-3">
               <Code2 size={17} className="text-accent shrink-0 mt-0.5" />
               <div>
                 <h3 className="font-mono text-xs text-text font-medium">
@@ -82,7 +80,7 @@ export default function About() {
               </div>
             </div>
 
-            <div className="rounded-xl bg-bg/80 border border-line p-4 flex items-start gap-3">
+            <div className="rounded-xl bg-bg border border-line p-4 flex items-start gap-3">
               <Layers size={17} className="text-accent shrink-0 mt-0.5" />
               <div>
                 <h3 className="font-mono text-xs text-text font-medium">
@@ -95,7 +93,7 @@ export default function About() {
               </div>
             </div>
 
-            <div className="rounded-xl bg-bg/80 border border-line p-4 flex items-start gap-3">
+            <div className="rounded-xl bg-bg border border-line p-4 flex items-start gap-3">
               <Cpu size={17} className="text-accent shrink-0 mt-0.5" />
               <div>
                 <h3 className="font-mono text-xs text-text font-medium">
@@ -109,7 +107,7 @@ export default function About() {
             </div>
           </div>
 
-          <div className="pt-4 border-t border-line/60">
+          <div className="pt-4 border-t border-line">
             <span className="font-mono text-[10px] uppercase tracking-wider text-faint block mb-2.5">
               Core Technologies
             </span>
@@ -117,7 +115,7 @@ export default function About() {
               {techStack.map((tech) => (
                 <span
                   key={tech}
-                  className="font-mono text-[11px] text-muted bg-bg/80 border border-line rounded-full px-3 py-1"
+                  className="font-mono text-[11px] text-muted bg-bg border border-line rounded-full px-3 py-1"
                 >
                   {tech}
                 </span>

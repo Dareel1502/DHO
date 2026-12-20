@@ -71,6 +71,7 @@ export default function Nav() {
     const handleScroll = () => {
       const mid = window.innerHeight * 0.38;
       let current = "top";
+
       for (const link of links) {
         const el = document.getElementById(link.id);
         if (!el) continue;
@@ -79,6 +80,7 @@ export default function Nav() {
           current = link.id;
         }
       }
+
       setActiveId(current);
     };
 
@@ -89,54 +91,71 @@ export default function Nav() {
 
   return (
     <>
-      {/* Desktop: Architectural Hover-Expanding Left Rail */}
       <aside
         onMouseEnter={() => setExpanded(true)}
         onMouseLeave={() => setExpanded(false)}
-        className={`hidden md:flex flex-col fixed inset-y-0 left-0 z-40 bg-bg/95 backdrop-blur-md border-r border-line transition-[width] duration-300 ease-out ${
-          expanded ? "w-64 shadow-2xl shadow-black/20" : "w-16"
+        className={`hidden md:flex flex-col fixed inset-y-0 left-0 z-40 overflow-hidden bg-bg/95 backdrop-blur-md border-r border-line transition-[width,box-shadow] duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+          expanded ? "w-64 shadow-2xl shadow-black/20" : "w-16 shadow-none"
         }`}
       >
         <a
           href="#top"
-          className={`flex items-center h-20 shrink-0 border-b border-line transition-colors hover:bg-surface/40 ${
-            expanded ? "justify-between px-6" : "justify-center px-0"
-          }`}
+          aria-label={profile.name}
+          className="relative flex items-center h-20 shrink-0 overflow-hidden border-b border-line transition-colors hover:bg-surface/80"
         >
+          {/* Collapsed monogram */}
           <span
-            className={`font-display text-text whitespace-nowrap overflow-hidden ${
-              expanded ? "text-lg" : "text-sm font-semibold tracking-wider"
+            className={`absolute inset-y-0 left-0 w-16 flex items-center justify-center font-display text-sm font-semibold tracking-wider text-text transition-opacity duration-200 ${
+              expanded ? "opacity-0" : "opacity-100 delay-100"
             }`}
           >
-            {expanded ? profile.name : "DHO"}
+            DHO
           </span>
-          {expanded && (
-            <span className="h-2 w-2 rounded-full bg-accent animate-pulse" />
-          )}
+
+          {/* Expanded full name */}
+          <span
+            className={`absolute left-6 font-display text-lg text-text whitespace-nowrap transition-[opacity,transform] duration-300 ease-out ${
+              expanded
+                ? "opacity-100 translate-x-0 delay-100"
+                : "opacity-0 -translate-x-2"
+            }`}
+          >
+            {profile.name}
+          </span>
+
+          {/* Status dot (outer span fades, inner span pulses) */}
+          <span
+            className={`absolute right-6 transition-opacity duration-300 ${
+              expanded ? "opacity-100 delay-150" : "opacity-0"
+            }`}
+          >
+            <span className="block h-2 w-2 rounded-full bg-accent animate-pulse" />
+          </span>
         </a>
 
         <ul className="flex-1 flex flex-col gap-1.5 px-2 py-5">
           {links.map((link) => {
             const Icon = link.icon;
             const isActive = activeId === link.id;
+
             return (
               <li key={link.href}>
                 <a
                   href={link.href}
-                  className={`relative flex items-center rounded-xl transition-all py-2.5 ${
-                    expanded ? "gap-3 px-3" : "justify-center px-0"
-                  } ${
+                  className={`relative flex items-center rounded-xl py-2.5 px-[14.5px] border transition-colors duration-200 ${
                     isActive
-                      ? "bg-surface text-text border border-line"
-                      : "text-muted hover:text-text hover:bg-surface/60 border border-transparent"
+                      ? "bg-surface text-text border-line"
+                      : "text-muted hover:text-text hover:bg-surface border-transparent"
                   }`}
                 >
                   {isActive && (
                     <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-r bg-accent" />
                   )}
                   <span
-                    className={`font-mono text-[11px] text-center shrink-0 overflow-hidden transition-all duration-300 ${
-                      expanded ? "w-5 opacity-100" : "w-0 opacity-0"
+                    className={`font-mono text-[11px] text-center shrink-0 overflow-hidden whitespace-nowrap transition-[max-width,opacity,margin] duration-300 ease-out ${
+                      expanded
+                        ? "max-w-[1.25rem] mr-3 opacity-100 delay-75"
+                        : "max-w-0 mr-0 opacity-0"
                     } ${isActive ? "text-accent" : "text-faint"}`}
                   >
                     {link.index}
@@ -148,10 +167,10 @@ export default function Nav() {
                     }`}
                   />
                   <span
-                    className={`text-sm whitespace-nowrap overflow-hidden transition-all duration-300 ${
+                    className={`text-sm whitespace-nowrap overflow-hidden transition-[max-width,opacity,margin] duration-300 ease-out ${
                       expanded
-                        ? "max-w-[9.5rem] opacity-100"
-                        : "max-w-0 opacity-0"
+                        ? "max-w-[9.5rem] ml-3 opacity-100 delay-100"
+                        : "max-w-0 ml-0 opacity-0"
                     }`}
                   >
                     {link.label}
@@ -162,35 +181,34 @@ export default function Nav() {
           })}
         </ul>
 
-        {/* Bottom Theme Toggle & Quick Action */}
         <div className="p-2 border-t border-line space-y-2">
           <ThemeToggle expanded={expanded} />
           <button
             type="button"
             onClick={openContactModal}
-            className={`w-full flex items-center rounded-xl bg-surface border border-line text-text hover:border-accent hover:text-accent transition-colors py-2.5 ${
-              expanded ? "justify-between px-3.5" : "justify-center px-0"
-            }`}
+            aria-label="Start a Project"
             title="Start a Project"
+            className="w-full flex items-center justify-between rounded-xl bg-surface border border-line text-text hover:border-accent hover:text-accent transition-colors py-2.5 px-[14.5px]"
           >
-            {expanded ? (
-              <>
-                <span className="font-mono text-xs">Start a Project</span>
-                <ArrowUpRight size={15} className="text-accent" />
-              </>
-            ) : (
-              <ArrowUpRight size={17} className="text-accent" />
-            )}
+            <span
+              className={`font-mono text-xs whitespace-nowrap overflow-hidden transition-[max-width,opacity] duration-300 ease-out ${
+                expanded
+                  ? "max-w-[10rem] opacity-100 delay-100"
+                  : "max-w-0 opacity-0"
+              }`}
+            >
+              Start a Project
+            </span>
+            <ArrowUpRight size={17} className="text-accent shrink-0" />
           </button>
         </div>
       </aside>
 
-      {/* Mobile: Glassmorphic Top Bar */}
       <header
         className={`md:hidden fixed top-0 inset-x-0 z-50 transition-colors duration-300 ${
           mobileOpen
             ? "bg-bg border-b border-line"
-            : "bg-bg/90 backdrop-blur-md border-b border-line"
+            : "bg-bg/95 backdrop-blur-md border-b border-line"
         }`}
       >
         <nav className="flex items-center justify-between px-6 py-4">
@@ -209,40 +227,72 @@ export default function Nav() {
               aria-label={mobileOpen ? "Close menu" : "Open menu"}
               aria-expanded={mobileOpen}
               onClick={() => setMobileOpen((v) => !v)}
-              className="p-1.5 rounded-lg border border-line bg-surface text-text"
+              className="relative h-[34px] w-[34px] rounded-lg border border-line bg-surface text-text transition-colors hover:border-accent hover:text-accent"
             >
-              {mobileOpen ? <X size={20} /> : <Menu size={20} />}
+              <Menu
+                size={20}
+                className={`absolute inset-0 m-auto transition-all duration-300 ${
+                  mobileOpen
+                    ? "opacity-0 rotate-90 scale-50"
+                    : "opacity-100 rotate-0 scale-100"
+                }`}
+              />
+              <X
+                size={20}
+                className={`absolute inset-0 m-auto transition-all duration-300 ${
+                  mobileOpen
+                    ? "opacity-100 rotate-0 scale-100"
+                    : "opacity-0 -rotate-90 scale-50"
+                }`}
+              />
             </button>
           </div>
         </nav>
 
-        {mobileOpen && (
-          <ul className="px-6 pb-6 flex flex-col gap-1 border-t border-line pt-4 bg-bg">
-            {links.map((link) => {
-              const Icon = link.icon;
-              const isActive = activeId === link.id;
-              return (
-                <li key={link.href}>
-                  <a
-                    href={link.href}
-                    onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-3 py-2.5 px-3 rounded-lg transition-colors ${
-                      isActive
-                        ? "bg-surface text-text border border-line"
-                        : "text-muted hover:text-text"
+        <div
+          className={`grid transition-[grid-template-rows,visibility] duration-300 ease-out ${
+            mobileOpen ? "grid-rows-[1fr] visible" : "grid-rows-[0fr] invisible"
+          }`}
+        >
+          <div className="overflow-hidden">
+            <ul className="px-6 pb-6 flex flex-col gap-1 border-t border-line pt-4 bg-bg">
+              {links.map((link, i) => {
+                const Icon = link.icon;
+                const isActive = activeId === link.id;
+
+                return (
+                  <li
+                    key={link.href}
+                    style={{
+                      transitionDelay: mobileOpen ? `${60 + i * 25}ms` : "0ms",
+                    }}
+                    className={`transition-[opacity,transform] duration-300 ease-out ${
+                      mobileOpen
+                        ? "opacity-100 translate-y-0"
+                        : "opacity-0 -translate-y-1"
                     }`}
                   >
-                    <span className="font-mono text-xs text-accent w-5 text-center">
-                      {link.index}
-                    </span>
-                    <Icon size={17} />
-                    <span className="text-sm">{link.label}</span>
-                  </a>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+                    <a
+                      href={link.href}
+                      onClick={() => setMobileOpen(false)}
+                      className={`flex items-center gap-3 py-2.5 px-3 rounded-lg border transition-colors ${
+                        isActive
+                          ? "bg-surface text-text border-line"
+                          : "text-muted hover:text-text border-transparent"
+                      }`}
+                    >
+                      <span className="font-mono text-xs text-accent w-5 text-center">
+                        {link.index}
+                      </span>
+                      <Icon size={17} />
+                      <span className="text-sm">{link.label}</span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
       </header>
     </>
   );

@@ -1,18 +1,18 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: ["./index.html", "./src/**/*.{js,jsx}"],
+  content: ["./index.html", "./src/**/*.{js,jsx,ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        bg: "#0b0b0c",
-        surface: "#141415",
-        "surface-2": "#1a1a1b",
-        line: "#232324",
-        text: "#ededec",
-        muted: "#98978f",
-        faint: "#56554f",
-        accent: "#d98f3e",
-        "accent-dim": "#5c4126",
+        bg: "rgb(var(--color-bg) / <alpha-value>)",
+        surface: "rgb(var(--color-surface) / <alpha-value>)",
+        "surface-2": "rgb(var(--color-surface-2) / <alpha-value>)",
+        line: "rgb(var(--color-line) / <alpha-value>)",
+        text: "rgb(var(--color-text) / <alpha-value>)",
+        muted: "rgb(var(--color-muted) / <alpha-value>)",
+        faint: "rgb(var(--color-faint) / <alpha-value>)",
+        accent: "rgb(var(--color-accent) / <alpha-value>)",
+        "accent-dim": "rgb(var(--color-accent-dim) / <alpha-value>)",
       },
       fontFamily: {
         display: ['"Fraunces"', "ui-serif", "serif"],

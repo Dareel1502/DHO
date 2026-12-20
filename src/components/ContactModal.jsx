@@ -9,7 +9,7 @@ export default function ContactModal() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
-  const [status, setStatus] = useState("idle"); // idle | sending | sent | error
+  const [status, setStatus] = useState("idle");
   const [errorMsg, setErrorMsg] = useState("");
 
   if (!isOpen) return null;
@@ -29,14 +29,12 @@ export default function ContactModal() {
     setErrorMsg("");
 
     try {
-      // Log message to your Admin Dashboard Inbox
       await trackEvent("message", {
         name: name.trim(),
         email: email.trim(),
         message: message.trim(),
       });
 
-      // Deliver email via Web3Forms if configured
       if (profile.web3formsAccessKey) {
         const res = await fetch("https://api.web3forms.com/submit", {
           method: "POST",

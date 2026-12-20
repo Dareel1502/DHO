@@ -50,7 +50,6 @@ export default function ProjectModal({ project, anchorRect, onClose }) {
       };
     }
 
-    // Match the clicked card's width (slightly expanded up to 560px) and align directly over it
     const modalWidth = Math.min(
       Math.max(anchorRect.width + 24, 460),
       Math.min(560, vw - margin * 2),
@@ -62,7 +61,6 @@ export default function ProjectModal({ project, anchorRect, onClose }) {
       Math.min(vw - modalWidth - margin, cardCenterX - modalWidth / 2),
     );
 
-    // Keep the top aligned with the card, shifting upward only if needed so the full card fits on screen
     const maxModalHeight = Math.min(540, vh - margin * 2);
     const clampedTop = Math.max(
       margin,
@@ -88,7 +86,6 @@ export default function ProjectModal({ project, anchorRect, onClose }) {
         style={getModalStyle()}
         className="bg-surface border border-accent/50 rounded-2xl overflow-y-auto shadow-2xl shadow-black/80"
       >
-        {/* Browser Chrome Header */}
         <div className="sticky top-0 z-10 px-4 py-3 bg-surface/95 backdrop-blur border-b border-line flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 shrink-0">
             <span className="w-2.5 h-2.5 rounded-full bg-accent/70" />
@@ -111,7 +108,6 @@ export default function ProjectModal({ project, anchorRect, onClose }) {
           </button>
         </div>
 
-        {/* Hero / Preview Banner */}
         {project.image ? (
           <ProtectedImage
             src={project.image}
@@ -130,7 +126,6 @@ export default function ProjectModal({ project, anchorRect, onClose }) {
           </div>
         )}
 
-        {/* Details Body */}
         <div className="p-6 sm:p-7 space-y-5">
           <div>
             <h3 className="font-display text-xl sm:text-2xl text-text mb-2">
@@ -159,12 +154,12 @@ export default function ProjectModal({ project, anchorRect, onClose }) {
             </div>
           )}
 
-          <div className="pt-2 flex items-center justify-between gap-3 border-t border-line/70">
+          <div className="pt-2 flex items-center justify-between gap-3 border-t border-line">
             <a
               href={project.link}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-text text-bg font-medium text-sm hover:bg-accent transition-colors"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-text text-bg font-medium text-sm hover:bg-accent hover:text-white transition-colors"
             >
               Visit Live Site
               <ArrowUpRight size={16} />

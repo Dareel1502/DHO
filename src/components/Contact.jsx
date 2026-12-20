@@ -30,7 +30,6 @@ export default function Contact() {
       className="reveal w-full max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-16 py-20 sm:py-28 border-t border-line"
     >
       <div className="rounded-2xl bg-surface/75 border border-line p-8 sm:p-12 lg:p-14 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-        {/* Left CTA Column (7 cols) */}
         <div className="lg:col-span-7 space-y-5">
           <p className="font-mono text-xs text-accent">07 — Contact</p>
           <h2 className="font-display font-medium text-3xl sm:text-4xl lg:text-5xl text-text tracking-tight leading-[1.1]">
@@ -66,13 +65,11 @@ export default function Contact() {
           </div>
         </div>
 
-        {/* Right Direct Channels Bento Card (5 cols) */}
         <div className="lg:col-span-5 rounded-2xl bg-bg/90 border border-line p-6 space-y-4">
           <span className="font-mono text-[11px] uppercase tracking-wider text-accent block">
             Direct Channels
           </span>
 
-          {/* Email Row with Copy Button */}
           <div className="rounded-xl bg-surface/80 border border-line p-4 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <Mail size={16} className="text-accent shrink-0" />
@@ -102,7 +99,6 @@ export default function Contact() {
             </button>
           </div>
 
-          {/* Phone / SMS Row */}
           <a
             href={profile.phoneSms || `tel:${profile.phone}`}
             className="rounded-xl bg-surface/80 border border-line p-4 flex items-center justify-between gap-3 hover:border-accent/50 transition-colors"
@@ -121,7 +117,6 @@ export default function Contact() {
             <ArrowUpRight size={15} className="text-faint" />
           </a>
 
-          {/* Social Links Row */}
           <div className="pt-2 border-t border-line/70 flex flex-wrap items-center gap-2">
             {profile.facebook && (
               <a
