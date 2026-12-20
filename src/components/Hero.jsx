@@ -12,20 +12,18 @@ import {
 import { profile } from "../content";
 import { useContactModal } from "../context/ContactModalContext";
 
-/* Hero copy: focused on what Daryl can do for business owners. */
-const HERO_ROLE = "Full-Stack Developer · GHL Expert · Automation Specialist";
-const HERO_TAGLINE = "Websites, funnels & automation for business owners";
+/* Hero copy: one clear identity, in plain language (no tech-stack names). */
+const HERO_ROLE = "Full-Stack Developer & AI Engineer";
+const HERO_TAGLINE = "Full-Stack & AI Engineering";
 const HERO_HEADLINE =
-  "I build the website, funnel and automation that turn visitors into booked customers.";
+  "Full-Stack Developer & AI Engineer building websites and AI tools that grow your business.";
 const HERO_FOCUS =
-  "With 4+ years helping home-service, consulting and automotive businesses, I get you found on Google, capture every lead, and follow up automatically, so you spend less time chasing customers and more time running your business.";
+  "I design, build and launch complete websites and web apps, then add AI to take care of the busy work. 4+ years helping businesses get more leads and save hours every week.";
 const HERO_CAPABILITIES = [
-  "Get Found on Google",
-  "Websites That Convert",
-  "GoHighLevel CRM & Funnels",
-  "Instant Lead Follow-Up",
-  "AI Outreach & Automation",
-  "Less Manual Work",
+  "Websites & Web Apps",
+  "AI Automation",
+  "AI-Powered Outreach",
+  "Automatic Lead Follow-Up",
 ];
 const RESUME_URL = "/Daryl-Hans-Ocao-Resume.pdf";
 const RESUME_DOWNLOAD_NAME = "Daryl Hans Ocao - Resume.pdf";
@@ -151,7 +149,7 @@ export default function Hero() {
               <div className="flex items-center justify-between border-b border-line pb-4">
                 <div className="flex items-center gap-2 font-mono text-xs text-text">
                   <Terminal size={14} className="text-accent" />
-                  <span>WHAT_I_BUILD_FOR_YOU</span>
+                  <span>WHAT_I_BUILD.SPEC</span>
                 </div>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/10 border border-accent/30 px-2.5 py-0.5 font-mono text-[10px] text-accent">
                   AVAILABLE FOR BUILDS
@@ -163,11 +161,25 @@ export default function Hero() {
                   <Globe size={17} className="text-accent shrink-0 mt-0.5" />
                   <div>
                     <p className="font-mono text-xs text-text font-medium">
-                      01 · Websites That Bring in Customers
+                      01 · Websites & Web Apps
                     </p>
                     <p className="font-mono text-[11px] text-muted mt-1 leading-relaxed">
-                      Fast, multi-city local SEO sites built to rank on Google
-                      and turn visitors into calls and booked estimates.
+                      Complete, fast websites and web apps built from start to
+                      finish. 10+ launched for real businesses.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-bg/90 border border-line p-4 flex items-start gap-3.5">
+                  <Cpu size={17} className="text-accent shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-mono text-xs text-text font-medium">
+                      02 · AI That Does the Busy Work
+                    </p>
+                    <p className="font-mono text-[11px] text-muted mt-1 leading-relaxed">
+                      AI that messages 100–500 prospects at once, with response
+                      rates up to 30%, and builds a live website in under 40
+                      seconds.
                     </p>
                   </div>
                 </div>
@@ -179,33 +191,19 @@ export default function Hero() {
                   />
                   <div>
                     <p className="font-mono text-xs text-text font-medium">
-                      02 · Lead Follow-Up on Autopilot
+                      03 · Automatic Lead Follow-Up
                     </p>
                     <p className="font-mono text-[11px] text-muted mt-1 leading-relaxed">
-                      GoHighLevel pipelines that route every lead and reply
-                      instantly by SMS and email, with compliant A2P 10DLC
-                      opt-in.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="rounded-xl bg-bg/90 border border-line p-4 flex items-start gap-3.5">
-                  <Cpu size={17} className="text-accent shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-mono text-xs text-text font-medium">
-                      03 · Automations That Save You Time
-                    </p>
-                    <p className="font-mono text-[11px] text-muted mt-1 leading-relaxed">
-                      AI outreach, order updates and CRM workflows that cut
-                      manual processing time by 55% for clients.
+                      Every new lead gets a reply by text and email right away,
+                      cutting manual work by 55% for clients.
                     </p>
                   </div>
                 </div>
               </div>
 
               <div className="pt-2 border-t border-line flex items-center justify-between font-mono text-[11px] text-faint">
-                <span>REACT · GHL · MAKE · N8N</span>
-                <span className="text-accent">AI SITES LIVE IN {"<"} 40s</span>
+                <span>4+ YEARS EXPERIENCE</span>
+                <span className="text-accent">SITE LIVE IN {"<"} 40s</span>
               </div>
             </div>
           </div>
