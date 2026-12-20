@@ -9,8 +9,26 @@ import {
   FileText,
   Download,
 } from "lucide-react";
-import { profile, capabilities } from "../content";
+import { profile } from "../content";
 import { useContactModal } from "../context/ContactModalContext";
+
+/* Hero copy: focused on what Daryl can do for business owners. */
+const HERO_ROLE = "Full-Stack Developer · GHL Expert · Automation Specialist";
+const HERO_TAGLINE = "Websites, funnels & automation for business owners";
+const HERO_HEADLINE =
+  "I build the website, funnel and automation that turn visitors into booked customers.";
+const HERO_FOCUS =
+  "With 4+ years helping home-service, consulting and automotive businesses, I get you found on Google, capture every lead, and follow up automatically, so you spend less time chasing customers and more time running your business.";
+const HERO_CAPABILITIES = [
+  "Get Found on Google",
+  "Websites That Convert",
+  "GoHighLevel CRM & Funnels",
+  "Instant Lead Follow-Up",
+  "AI Outreach & Automation",
+  "Less Manual Work",
+];
+const RESUME_URL = "/Daryl-Hans-Ocao-Resume.pdf";
+const RESUME_DOWNLOAD_NAME = "Daryl Hans Ocao - Resume.pdf";
 
 export default function Hero() {
   const { open: openContactModal } = useContactModal();
@@ -51,25 +69,23 @@ export default function Hero() {
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-75" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-accent" />
               </span>
-              <span className="font-mono text-xs text-muted">
-                {profile.role}
-              </span>
+              <span className="font-mono text-xs text-muted">{HERO_ROLE}</span>
             </div>
 
             <p className="font-mono text-xs uppercase tracking-widest text-accent mb-3">
-              {profile.name} · {profile.tagline}
+              {profile.name} · {HERO_TAGLINE}
             </p>
 
             <h1 className="font-display font-medium text-3xl sm:text-5xl xl:text-[3.6rem] text-text tracking-tight leading-[1.08] mb-6">
-              {profile.headline}
+              {HERO_HEADLINE}
             </h1>
 
             <p className="text-muted text-base sm:text-lg leading-relaxed max-w-3xl mb-8">
-              {profile.focus}
+              {HERO_FOCUS}
             </p>
 
             <ul className="flex flex-wrap gap-2 mb-10">
-              {capabilities.map((cap) => (
+              {HERO_CAPABILITIES.map((cap) => (
                 <li
                   key={cap}
                   className="font-mono text-xs text-muted bg-surface/95 backdrop-blur-sm border border-line rounded-full px-4 py-1.5 hover:border-accent/50 hover:text-text transition-colors"
@@ -93,7 +109,7 @@ export default function Hero() {
                 onClick={openContactModal}
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-surface/95 backdrop-blur-sm border border-line text-text font-medium text-sm hover:border-accent hover:text-accent transition-colors"
               >
-                Get in Touch
+                Let&apos;s Work Together
                 <ArrowDownRight size={16} />
               </button>
 
@@ -110,7 +126,7 @@ export default function Hero() {
               )}
 
               <a
-                href="/Ocao%20,%20Daryl%20Hans%20-%20Resume.pdf"
+                href={RESUME_URL}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-surface/95 backdrop-blur-sm border border-line text-text font-medium text-sm hover:border-accent hover:text-accent transition-colors"
@@ -120,8 +136,8 @@ export default function Hero() {
               </a>
 
               <a
-                href="/Ocao%20,%20Daryl%20Hans%20-%20Resume.pdf"
-                download="Ocao , Daryl Hans - Resume.pdf"
+                href={RESUME_URL}
+                download={RESUME_DOWNLOAD_NAME}
                 className="inline-flex items-center gap-2 px-5 py-3 rounded-full border border-line text-muted text-sm hover:border-accent hover:text-accent transition-colors"
               >
                 <Download size={15} />
@@ -135,7 +151,7 @@ export default function Hero() {
               <div className="flex items-center justify-between border-b border-line pb-4">
                 <div className="flex items-center gap-2 font-mono text-xs text-text">
                   <Terminal size={14} className="text-accent" />
-                  <span>SYSTEM_ARCHITECTURE.SPEC</span>
+                  <span>WHAT_I_BUILD_FOR_YOU</span>
                 </div>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/10 border border-accent/30 px-2.5 py-0.5 font-mono text-[10px] text-accent">
                   AVAILABLE FOR BUILDS
@@ -147,24 +163,11 @@ export default function Hero() {
                   <Globe size={17} className="text-accent shrink-0 mt-0.5" />
                   <div>
                     <p className="font-mono text-xs text-text font-medium">
-                      01 · Programmatic Local SEO & Web UI
+                      01 · Websites That Bring in Customers
                     </p>
                     <p className="font-mono text-[11px] text-muted mt-1 leading-relaxed">
-                      Multi-city landing architectures, JSON-LD schema,
-                      sub-second LCP.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="rounded-xl bg-bg/90 border border-line p-4 flex items-start gap-3.5">
-                  <Cpu size={17} className="text-accent shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-mono text-xs text-text font-medium">
-                      02 · Inbound Webhooks & GHL Pipelines
-                    </p>
-                    <p className="font-mono text-[11px] text-muted mt-1 leading-relaxed">
-                      Automated lead routing, AI qualification, and instant
-                      SMS/email nurture.
+                      Fast, multi-city local SEO sites built to rank on Google
+                      and turn visitors into calls and booked estimates.
                     </p>
                   </div>
                 </div>
@@ -176,19 +179,33 @@ export default function Hero() {
                   />
                   <div>
                     <p className="font-mono text-xs text-text font-medium">
-                      03 · Carrier-Compliant A2P 10DLC & DNS
+                      02 · Lead Follow-Up on Autopilot
                     </p>
                     <p className="font-mono text-[11px] text-muted mt-1 leading-relaxed">
-                      Zero-downtime Cloudflare migrations & verified SMS opt-in
-                      compliance.
+                      GoHighLevel pipelines that route every lead and reply
+                      instantly by SMS and email, with compliant A2P 10DLC
+                      opt-in.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-bg/90 border border-line p-4 flex items-start gap-3.5">
+                  <Cpu size={17} className="text-accent shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-mono text-xs text-text font-medium">
+                      03 · Automations That Save You Time
+                    </p>
+                    <p className="font-mono text-[11px] text-muted mt-1 leading-relaxed">
+                      AI outreach, order updates and CRM workflows that cut
+                      manual processing time by 55% for clients.
                     </p>
                   </div>
                 </div>
               </div>
 
               <div className="pt-2 border-t border-line flex items-center justify-between font-mono text-[11px] text-faint">
-                <span>STACK: REACT · GHL · MAKE · N8N</span>
-                <span className="text-accent">LATENCY {"<"} 40s LAUNCH</span>
+                <span>REACT · GHL · MAKE · N8N</span>
+                <span className="text-accent">AI SITES LIVE IN {"<"} 40s</span>
               </div>
             </div>
           </div>
