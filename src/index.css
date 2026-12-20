@@ -63,6 +63,18 @@
 }
 
 @layer base {
+  /* Smooth scrolling when clicking nav links (#work, #services, ...). */
+  html {
+    scroll-behavior: smooth;
+  }
+
+  /* Mobile only: keep section titles clear of the fixed top header. */
+  @media (max-width: 767px) {
+    html {
+      scroll-padding-top: 4.5rem;
+    }
+  }
+
   html,
   body {
     background-color: rgb(var(--color-bg));
@@ -166,6 +178,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   html,
   body {
     transition: none;
