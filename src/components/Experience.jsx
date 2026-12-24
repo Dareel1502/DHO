@@ -1,6 +1,184 @@
+import { useEffect, useState } from "react";
 import { Briefcase, CheckCircle2 } from "lucide-react";
+import { GitHubCalendar } from "react-github-calendar";
 import { useReveal } from "../hooks/useReveal";
 import { experience } from "../content";
+
+const USERNAME = "Dareel1502";
+
+const CALENDAR_THEME = {
+  light: ["#ebedf0", "#216e39"],
+  dark: ["#1f2430", "#39d353"],
+};
+
+/* Follows the data-theme attribute that your ThemeToggle sets */
+function useSiteTheme() {
+  const read = () =>
+    document.documentElement.getAttribute("data-theme") === "light"
+      ? "light"
+      : "dark";
+  const [theme, setTheme] = useState(read);
+
+  useEffect(() => {
+    const observer = new MutationObserver(() => setTheme(read()));
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+    return () => observer.disconnect();
+  }, []);
+
+  return theme;
+}
+
+async function getJson(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`GitHub returned ${response.status}`);
+  return response.json();
+}
+
+function useGitHubData(username) {
+  const [data, setData] = useState(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const api = `https://api.github.com/users/${username}`;
+
+    Promise.all([
+      getJson(api),
+      getJson(`${api}/repos?per_page=100&sort=pushed`),
+    ])
+      .then(([user, repos]) => {
+        const own = repos.filter((repo) => !repo.fork);
+
+        const counts = {};
+        own.forEach((repo) => {
+          if (repo.language)
+            counts[repo.language] = (counts[repo.language] || 0) + 1;
+        });
+        const total = Object.values(counts).reduce((a, b) => a + b, 0);
+
+        setData({
+          repoCount: user.public_repos,
+          followers: user.followers,
+          stars: own.reduce((sum, repo) => sum + repo.stargazers_count, 0),
+          languages: Object.entries(counts)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 5)
+            .map(([name, count]) => ({
+              name,
+              percent: Math.round((count / total) * 100),
+            })),
+          // Most starred first; ties keep the most recently pushed order
+          topRepos: [...own]
+            .sort((a, b) => b.stargazers_count - a.stargazers_count)
+            .slice(0, 4),
+        });
+      })
+      .catch(() => setFailed(true));
+  }, [username]);
+
+  return { data, failed };
+}
+
+const card = "rounded-2xl border border-line bg-surface/95 p-6";
+
+function GitHubActivity() {
+  const theme = useSiteTheme();
+  const { data, failed } = useGitHubData(USERNAME);
+
+  return (
+    <div id="github" className="mt-12 space-y-6">
+      <h3 className="font-display font-medium text-xl sm:text-2xl text-text tracking-tight">
+        GitHub Activity
+      </h3>
+
+      <div className={`${card} overflow-x-auto text-text`}>
+        <GitHubCalendar
+          username={USERNAME}
+          colorScheme={theme}
+          theme={CALENDAR_THEME}
+          blockSize={11}
+          blockMargin={3}
+          fontSize={12}
+          errorMessage="Couldn't load contributions right now."
+        />
+      </div>
+
+      {data && (
+        <>
+          <div className="grid grid-cols-3 gap-3 sm:gap-6">
+            {[
+              ["Public repos", data.repoCount],
+              ["Stars earned", data.stars],
+              ["Followers", data.followers],
+            ].map(([label, value]) => (
+              <div key={label} className={`${card} !px-2 text-center`}>
+                <p className="font-display text-2xl text-accent">{value}</p>
+                <p className="font-mono text-xs text-muted">{label}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className={card}>
+            <h4 className="mb-3 font-display text-lg text-text">
+              Top languages (by repo)
+            </h4>
+            {data.languages.map(({ name, percent }) => (
+              <div key={name} className="mb-2">
+                <div className="flex justify-between font-mono text-xs text-muted">
+                  <span>{name}</span>
+                  <span>{percent}%</span>
+                </div>
+                <div className="mt-1 h-1.5 rounded-full border border-line">
+                  <div
+                    className="h-full rounded-full bg-accent"
+                    style={{ width: `${percent}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid gap-6 sm:grid-cols-2">
+            {data.topRepos.map((repo) => (
+              <a
+                key={repo.id}
+                href={repo.html_url}
+                target="_blank"
+                rel="noreferrer"
+                className={`${card} transition-colors hover:border-accent/50`}
+              >
+                <p className="font-semibold text-text">{repo.name}</p>
+                <p className="mt-1 text-sm text-muted">
+                  {repo.description || "No description yet."}
+                </p>
+                <p className="mt-2 font-mono text-xs text-muted">
+                  {repo.language} · ★ {repo.stargazers_count}
+                </p>
+              </a>
+            ))}
+          </div>
+        </>
+      )}
+
+      {failed && (
+        <p className="text-sm text-muted">
+          Repository details are unavailable right now.
+        </p>
+      )}
+
+      <a
+        href={`https://github.com/${USERNAME}`}
+        target="_blank"
+        rel="noreferrer"
+        className="inline-block font-mono text-sm text-accent hover:underline"
+      >
+        View my GitHub profile →
+      </a>
+    </div>
+  );
+}
 
 export default function Experience() {
   const ref = useReveal();
@@ -69,6 +247,8 @@ export default function Experience() {
           </article>
         ))}
       </div>
+
+      <GitHubActivity />
     </section>
   );
 }
