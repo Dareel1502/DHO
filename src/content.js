@@ -38,7 +38,7 @@ export const capabilities = [
 export const stats = [
   { value: "4+", label: "Years Experience" },
   { value: "30+", label: "Completed Projects" },
-  { value: "100%", label: "Client Satisfaction" },
+  { value: "24/7", label: "Client Support" },
 ];
 
 export const about = {
