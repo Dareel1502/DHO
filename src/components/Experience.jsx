@@ -7,8 +7,8 @@ import { experience } from "../content";
 const USERNAME = "Dareel1502";
 
 const CALENDAR_THEME = {
-  light: ["#ebedf0", "#216e39"],
-  dark: ["#1f2430", "#39d353"],
+  light: ["#ebedf0", "#d97706"],
+  dark: ["#27272a", "#f59e0b"],
 };
 
 /* Follows the data-theme attribute that your ThemeToggle sets */
@@ -59,6 +59,8 @@ function useGitHubData(username) {
         const total = Object.values(counts).reduce((a, b) => a + b, 0);
 
         setData({
+          avatar: user.avatar_url,
+          name: user.name || user.login,
           repoCount: user.public_repos,
           followers: user.followers,
           stars: own.reduce((sum, repo) => sum + repo.stargazers_count, 0),
@@ -81,101 +83,163 @@ function useGitHubData(username) {
   return { data, failed };
 }
 
-const card = "rounded-2xl border border-line bg-surface/95 p-6";
+/* Shades of the accent color for the language bar */
+const SHADES = [
+  "opacity-100",
+  "opacity-75",
+  "opacity-55",
+  "opacity-35",
+  "opacity-20",
+];
+
+const label = "font-mono text-[11px] uppercase tracking-wider text-faint";
 
 function GitHubActivity() {
   const theme = useSiteTheme();
   const { data, failed } = useGitHubData(USERNAME);
 
-  return (
-    <div id="github" className="mt-12 space-y-6">
-      <h3 className="font-display font-medium text-xl sm:text-2xl text-text tracking-tight">
-        GitHub Activity
-      </h3>
+  /* Zero counts are left out */
+  const stats = data
+    ? [
+        ["Repositories", data.repoCount],
+        ["Stars", data.stars],
+        ["Followers", data.followers],
+      ].filter(([, value]) => value > 0)
+    : [];
 
-      <div className={`${card} overflow-x-auto text-text`}>
-        <GitHubCalendar
-          username={USERNAME}
-          colorScheme={theme}
-          theme={CALENDAR_THEME}
-          blockSize={11}
-          blockMargin={3}
-          fontSize={12}
-          errorMessage="Couldn't load contributions right now."
-        />
+  return (
+    <div
+      id="github"
+      className="mt-12 overflow-hidden rounded-2xl border border-line bg-surface/95"
+    >
+      {/* Profile header */}
+      <div className="flex flex-wrap items-center justify-between gap-5 border-b border-line p-6 sm:px-8">
+        <div className="flex items-center gap-4">
+          {data && (
+            <img
+              src={data.avatar}
+              alt=""
+              className="h-12 w-12 rounded-full border border-line"
+            />
+          )}
+          <div>
+            <h3 className="font-display text-xl text-text">GitHub Activity</h3>
+            <p className="font-mono text-xs text-muted">@{USERNAME}</p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
+          {stats.map(([name, value]) => (
+            <div key={name}>
+              <p className="font-display text-2xl leading-none text-text">
+                {value}
+              </p>
+              <p className={`mt-1 ${label}`}>{name}</p>
+            </div>
+          ))}
+          <a
+            href={`https://github.com/${USERNAME}`}
+            target="_blank"
+            rel="noreferrer"
+            className="rounded-full border border-line px-4 py-2 text-sm font-medium text-text transition-colors hover:border-accent hover:text-accent"
+          >
+            View profile ↗
+          </a>
+        </div>
+      </div>
+
+      {/* Contribution calendar */}
+      <div className="overflow-x-auto p-6 sm:px-8 text-muted">
+        <div className="mx-auto w-fit max-w-full">
+          <GitHubCalendar
+            username={USERNAME}
+            colorScheme={theme}
+            theme={CALENDAR_THEME}
+            blockSize={12}
+            blockMargin={4}
+            blockRadius={3}
+            fontSize={12}
+            errorMessage="Couldn't load contributions right now."
+          />
+        </div>
       </div>
 
       {data && (
-        <>
-          <div className="grid grid-cols-3 gap-3 sm:gap-6">
-            {[
-              ["Public repos", data.repoCount],
-              ["Stars earned", data.stars],
-              ["Followers", data.followers],
-            ].map(([label, value]) => (
-              <div key={label} className={`${card} !px-2 text-center`}>
-                <p className="font-display text-2xl text-accent">{value}</p>
-                <p className="font-mono text-xs text-muted">{label}</p>
-              </div>
-            ))}
-          </div>
-
-          <div className={card}>
-            <h4 className="mb-3 font-display text-lg text-text">
-              Top languages (by repo)
-            </h4>
-            {data.languages.map(({ name, percent }) => (
-              <div key={name} className="mb-2">
-                <div className="flex justify-between font-mono text-xs text-muted">
-                  <span>{name}</span>
-                  <span>{percent}%</span>
-                </div>
-                <div className="mt-1 h-1.5 rounded-full border border-line">
-                  <div
-                    className="h-full rounded-full bg-accent"
-                    style={{ width: `${percent}%` }}
+        <div className="grid border-t border-line lg:grid-cols-[1fr_2fr]">
+          <div className="border-b border-line p-6 sm:px-8 lg:border-b-0 lg:border-r">
+            <p className={label}>Languages by repository</p>
+            <div
+              className="mt-4 flex h-2 gap-0.5 overflow-hidden rounded-full"
+              aria-hidden="true"
+            >
+              {data.languages.map(({ name, percent }, i) => (
+                <span
+                  key={name}
+                  className={`bg-accent ${SHADES[i]}`}
+                  style={{ flexGrow: percent }}
+                />
+              ))}
+            </div>
+            <ul className="mt-4 space-y-2">
+              {data.languages.map(({ name, percent }, i) => (
+                <li
+                  key={name}
+                  className="flex items-center gap-2 text-sm text-text"
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full bg-accent ${SHADES[i]}`}
                   />
-                </div>
-              </div>
-            ))}
+                  {name}
+                  <span className="ml-auto font-mono text-xs text-muted">
+                    {percent}%
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
 
-          <div className="grid gap-6 sm:grid-cols-2">
-            {data.topRepos.map((repo) => (
-              <a
-                key={repo.id}
-                href={repo.html_url}
-                target="_blank"
-                rel="noreferrer"
-                className={`${card} transition-colors hover:border-accent/50`}
-              >
-                <p className="font-semibold text-text">{repo.name}</p>
-                <p className="mt-1 text-sm text-muted">
-                  {repo.description || "No description yet."}
-                </p>
-                <p className="mt-2 font-mono text-xs text-muted">
-                  {repo.language} · ★ {repo.stargazers_count}
-                </p>
-              </a>
-            ))}
+          <div className="min-w-0 p-6 sm:px-8">
+            <p className={label}>Featured repositories</p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              {data.topRepos.map((repo) => (
+                <a
+                  key={repo.id}
+                  href={repo.html_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="group flex min-w-0 flex-col rounded-xl border border-line bg-bg p-4 transition-colors hover:border-accent/60"
+                >
+                  <p className="flex items-center justify-between gap-2 text-sm font-semibold text-text">
+                    <span className="truncate">{repo.name}</span>
+                    <span className="text-faint group-hover:text-accent">
+                      ↗
+                    </span>
+                  </p>
+                  {repo.description && (
+                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted">
+                      {repo.description}
+                    </p>
+                  )}
+                  <p className="mt-auto pt-3 font-mono text-[11px] text-faint">
+                    {[
+                      repo.language,
+                      repo.stargazers_count > 0 && `★ ${repo.stargazers_count}`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </a>
+              ))}
+            </div>
           </div>
-        </>
+        </div>
       )}
 
       {failed && (
-        <p className="text-sm text-muted">
+        <p className="border-t border-line p-6 text-sm text-muted">
           Repository details are unavailable right now.
         </p>
       )}
-
-      <a
-        href={`https://github.com/${USERNAME}`}
-        target="_blank"
-        rel="noreferrer"
-        className="inline-block font-mono text-sm text-accent hover:underline"
-      >
-        View my GitHub profile →
-      </a>
     </div>
   );
 }
