@@ -103,7 +103,7 @@ export default function Hero() {
     <section
       id="top"
       onPointerMove={handlePointerMove}
-      className="relative overflow-hidden border-b border-line/70 w-full bg-bg"
+      className="relative flex min-h-svh items-center justify-center overflow-hidden border-b border-line/70 w-full bg-bg"
     >
       <style>{HERO_STYLES}</style>
 
@@ -149,7 +149,7 @@ export default function Hero() {
         className="hero-float-reverse pointer-events-none absolute bottom-4 right-16 z-0 h-56 w-56 rounded-full blur-3xl hero-glow-secondary"
       />
 
-      <div className="relative z-10 w-full max-w-4xl mx-auto px-6 sm:px-10 pt-36 pb-28 sm:pt-48 sm:pb-40 text-center">
+      <div className="relative z-10 w-full max-w-4xl mx-auto px-6 sm:px-10 py-24 text-center">
         <h1
           data-bot-spawn
           className="font-display font-medium text-3xl sm:text-5xl xl:text-[3.6rem] text-text tracking-tight leading-[1.08] mb-6"

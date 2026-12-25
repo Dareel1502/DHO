@@ -26,19 +26,12 @@ function applyTheme(nextTheme) {
   window.dispatchEvent(new CustomEvent(THEME_EVENT, { detail: { theme } }));
 }
 
-/* Soft-edged reveal and a restrained sun/moon morph */
+/* Smooth page crossfade and a restrained sun/moon morph */
 const TOGGLE_STYLES = `
-  html.theme-reveal::view-transition-old(root),
-  html.theme-reveal::view-transition-new(root) {
-    animation: none;
-    mix-blend-mode: normal;
-  }
-  /* A feathered circle, so the new theme has no hard edge */
-  html.theme-reveal::view-transition-new(root) {
-    -webkit-mask-image: radial-gradient(closest-side, #000 65%, transparent);
-    mask-image: radial-gradient(closest-side, #000 65%, transparent);
-    -webkit-mask-repeat: no-repeat;
-    mask-repeat: no-repeat;
+  html.theme-fade::view-transition-old(root),
+  html.theme-fade::view-transition-new(root) {
+    animation-duration: 500ms;
+    animation-timing-function: ease-in-out;
   }
 
   .tt-core, .tt-rays, .tt-bite {
@@ -62,13 +55,11 @@ const TOGGLE_STYLES = `
 `;
 
 /*
- * Runs a theme change with a smooth animation.
- * 1) Browsers with the View Transitions API get a soft-edged circle that
- *    spreads from the toggle button.
- * 2) Other browsers get a short CSS color transition (.theme-transition).
- * 3) Visitors who prefer reduced motion get an instant switch.
+ * Crossfades the whole page from the old theme to the new one.
+ * Browsers without View Transitions get a short CSS color transition,
+ * and visitors who prefer reduced motion get an instant switch.
  */
-function withThemeTransition(update, button) {
+function withThemeTransition(update) {
   const prefersReducedMotion =
     window.matchMedia &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -87,49 +78,13 @@ function withThemeTransition(update, button) {
     return;
   }
 
-  /* Centre of the button, and the distance to the farthest screen corner */
-  const box = button.getBoundingClientRect();
-  const x = box.left + box.width / 2;
-  const y = box.top + box.height / 2;
-  const radius = Math.hypot(
-    Math.max(x, window.innerWidth - x),
-    Math.max(y, window.innerHeight - y),
-  );
+  // Ignore clicks while a fade is still running.
+  if (root.classList.contains("theme-fade")) return;
 
-  // Ignore clicks while a reveal is still running.
-  if (root.classList.contains("theme-reveal")) return;
-
-  root.classList.add("theme-reveal");
-  const transition = document.startViewTransition(update);
-
-  /* Big enough that the solid part of the gradient covers the whole screen */
-  const size = (radius * 2) / 0.65;
-  const from = { size: "0px 0px", position: `${x}px ${y}px` };
-  const to = {
-    size: `${size}px ${size}px`,
-    position: `${x - size / 2}px ${y - size / 2}px`,
-  };
-  const frame = (f) => ({
-    maskSize: f.size,
-    maskPosition: f.position,
-    WebkitMaskSize: f.size,
-    WebkitMaskPosition: f.position,
-  });
-
-  transition.ready
-    .then(() => {
-      root.animate([frame(from), frame(to)], {
-        duration: 800,
-        easing: "cubic-bezier(0.4, 0, 0.2, 1)",
-        fill: "both",
-        pseudoElement: "::view-transition-new(root)",
-      });
-    })
-    .catch(() => {
-      // The browser skipped the animation; the theme has still changed.
-    });
-
-  transition.finished.finally(() => root.classList.remove("theme-reveal"));
+  root.classList.add("theme-fade");
+  document
+    .startViewTransition(update)
+    .finished.finally(() => root.classList.remove("theme-fade"));
 }
 
 export default function ThemeToggle({ expanded = false, compact = false }) {
@@ -164,14 +119,14 @@ export default function ThemeToggle({ expanded = false, compact = false }) {
   const isDark = theme === "dark";
   const maskId = useId(); // unique for the desktop and mobile instances
 
-  const toggleTheme = (e) => {
+  const toggleTheme = () => {
     const nextTheme = readTheme() === "dark" ? "light" : "dark";
 
     withThemeTransition(() => {
       applyTheme(nextTheme);
       // Render the new icon/label before the transition captures the page.
       flushSync(() => setTheme(nextTheme));
-    }, e.currentTarget);
+    });
   };
 
   return (
