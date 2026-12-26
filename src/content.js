@@ -13,9 +13,9 @@ export const profile = {
   role: "Software Engineer | Web Developer | Automation Specialist",
   tagline: "engineering scalable web architectures & growth systems",
   headline:
-    "I engineer high-converting websites, multi-location SEO architectures, and automated lead-capture systems.",
+    "I build websites, local SEO platforms and automated lead systems that convert.",
   focus:
-    "Full-stack web development, responsive UI/UX, local SEO infrastructure, and GoHighLevel CRM automations — working together to attract qualified traffic, convert visitors, and streamline client operations.",
+    "Full-stack development, UI/UX, local SEO and GoHighLevel automation for businesses that want more leads.",
   email: "psync15@gmail.com",
   phone: "+63 938 4247 715",
   phoneSms: "sms:09384247715",
@@ -24,7 +24,7 @@ export const profile = {
   telegram: "https://web.telegram.org/k/",
   calendlyUrl: "https://calendly.com/psync15/30min",
   web3formsAccessKey: import.meta.env.VITE_WEB3FORMS_ACCESS_KEY,
-  resumeUrl: "/resume.pdf",
+  resumeUrl: "/Daryl-Hans-Ocao-Resume.pdf",
 };
 
 export const capabilities = [
@@ -36,20 +36,20 @@ export const capabilities = [
 ];
 
 export const stats = [
-  { value: "4+", label: "Years Experience" },
+  { value: "10+", label: "Production Websites" },
   { value: "50+", label: "Completed Projects" },
   { value: "24/7", label: "Client Support" },
 ];
 
 export const about = {
   intro:
-    "I'm a Software Engineer and Web Developer with 4+ years of experience building fast, reliable web systems.",
+    "I'm a Software Engineer and Web Developer who builds fast, reliable web systems.",
   overview:
-    "I design and engineer high-converting websites, multi-location SEO platforms, and automated lead pipelines that help businesses strengthen their online presence and scale customer acquisition. My approach pairs clean, responsive UI with resilient backend automation.",
+    "I create websites, local SEO platforms and lead pipelines that help businesses win more customers.",
   competencies:
-    "My core expertise spans frontend engineering, multi-city SEO architecture, structured JSON-LD schema, UI/UX optimization, DNS/SSL migrations, and CRM webhook automation — guiding visitors smoothly from discovery to booked action.",
+    "Frontend engineering, multi-city SEO, schema markup, DNS/SSL migrations and CRM automation.",
   stackIntro:
-    "I leverage a modern web and automation toolkit to deliver fast, production-grade digital experiences — from custom React/JavaScript interfaces to compliant CRM pipelines.",
+    "Modern web and automation tools, from React interfaces to compliant CRM pipelines.",
 };
 
 export const techStack = [
@@ -62,13 +62,13 @@ export const techStack = [
 ];
 
 export const servicesIntro =
-  "End-to-end web engineering and workflow automation built for speed, search visibility, and measurable lead conversion.";
+  "Web development and automation built for speed, search visibility and leads.";
 
 export const services = [
   {
     name: "Full-Stack Web Development & UI Architecture",
     description:
-      "Responsive, high-speed multi-page websites and custom React/JavaScript interfaces engineered for clean UX, accessibility, and Core Web Vitals.",
+      "Fast, responsive websites and React interfaces with clean, accessible UX.",
     items: [
       "React & JavaScript",
       "Tailwind CSS",
@@ -79,7 +79,7 @@ export const services = [
   {
     name: "Programmatic Local SEO & Technical Infrastructure",
     description:
-      "Scalable city-specific service architectures, structured JSON-LD schema markup, XML sitemaps, GA4 telemetry, and zero-downtime DNS migrations.",
+      "City service pages, schema markup, analytics and zero-downtime DNS migrations.",
     items: [
       "Multi-City Page Systems",
       "JSON-LD Schema",
@@ -90,7 +90,7 @@ export const services = [
   {
     name: "CRM Automation & A2P 10DLC Messaging Systems",
     description:
-      "Backend webhook pipelines, automated lead routing, carrier-compliant SMS opt-in architecture, and AI-assisted appointment booking workflows.",
+      "Automated lead routing, compliant SMS opt-ins and AI-assisted booking.",
     items: [
       "Inbound Webhooks",
       "A2P 10DLC Compliance",
@@ -115,7 +115,7 @@ export const projects = [
       "SMS Consent",
     ],
     description:
-      "Engineered a scalable local SEO architecture covering 15+ Alabama municipalities with dedicated service-area landing pages, A2P-compliant quote forms, and fast mobile emergency call routing.",
+      "Local SEO site covering 15+ Alabama municipalities, with quote forms and emergency call routing.",
   },
   {
     name: "Riteway Title Pawn",
@@ -130,7 +130,7 @@ export const projects = [
       "Responsive UI",
     ],
     description:
-      "Built a multi-location web platform serving 21 cities across Alabama, featuring city-specific landing architecture, streamlined vehicle-offer intake flows, and clear compliance disclosures.",
+      "21-city Alabama platform with local landing pages and a vehicle-offer intake flow.",
   },
   {
     name: "True Voltage Electrical",
@@ -145,7 +145,7 @@ export const projects = [
       "Performance Tuning",
     ],
     description:
-      "Developed a high-trust service platform for a Birmingham master electrician featuring localized city pages, structured electrical service breakdowns, and instant estimate workflows.",
+      "Service site for a Birmingham master electrician, with city pages and instant estimates.",
   },
   {
     name: "Atlas Roofing & Exteriors",
@@ -160,7 +160,7 @@ export const projects = [
       "Fast LCP",
     ],
     description:
-      "Architected a statewide Alabama roofing and storm-restoration site designed for urgent mobile visitors, pairing regional coverage pages with inspection booking funnels.",
+      "Statewide Alabama roofing site built for urgent mobile visitors and inspection bookings.",
   },
   {
     name: "Titans of Timber Fence & Stain",
@@ -170,7 +170,7 @@ export const projects = [
     tagline: "Custom Fencing Showcase & Automated Estimate System",
     stack: ["Frontend UI", "Automated Follow-Up", "Local SEO", "CRM Webhook"],
     description:
-      "Built a conversion-focused web experience for a Dallas, GA fencing and staining contractor, integrating interactive service breakdowns with automated estimate intake.",
+      "Fencing and staining site for a Dallas, GA contractor, with automated estimate intake.",
   },
   {
     name: "Burnette Builds",
@@ -185,7 +185,7 @@ export const projects = [
       "Quote Flow",
     ],
     description:
-      "Developed a comprehensive remodeling, custom deck, and finish carpentry platform serving 14+ Georgia communities with structured project showcases and quote capture.",
+      "Remodeling site serving 14+ Georgia communities, with project galleries and quote capture.",
   },
   {
     name: "Rigid Exteriors & Services",
@@ -200,7 +200,7 @@ export const projects = [
       "Lead Routing",
     ],
     description:
-      "Engineered a clean exterior renovation site for Birmingham homeowners covering decks, patio roofs, siding, and staining with streamlined free-estimate capture.",
+      "Exterior renovation site for Birmingham homeowners, with free-estimate capture.",
   },
   {
     name: "Fleming's Clean",
@@ -214,8 +214,7 @@ export const projects = [
       "24/7 Estimate UX",
       "SEO",
     ],
-    description:
-      "Structured a dual-region (Alabama & Florida) restoration website organizing specialized carpet, upholstery, marble polishing, and marine cleaning services.",
+    description: "Restoration and cleaning site covering Alabama and Florida.",
   },
   {
     name: "Benerin Residential Design",
@@ -229,7 +228,7 @@ export const projects = [
       "Information Architecture",
     ],
     description:
-      "Designed and structured a residential architecture and consulting site featuring completed-home galleries, plan package breakdowns, and a custom project intake flow.",
+      "Design consulting site with home galleries, plan packages and project intake.",
   },
   {
     name: "Prestige Tire & Auto",
@@ -243,7 +242,7 @@ export const projects = [
       "Direct Call/Quote UX",
     ],
     description:
-      "Built a fast, mobile-first local automotive service website in Sylacauga, AL engineered to turn urgent tire and repair searches into immediate phone calls and shop visits.",
+      "Mobile-first site for a Sylacauga, AL tire shop, built to drive calls and visits.",
   },
 ];
 
@@ -251,13 +250,13 @@ export const experience = [
   {
     role: "Software Engineer & Web Developer",
     company: "Remote · Client & Agency Engineering",
-    period: "2022 — Present · 4+ Yrs",
+    period: "2022 — Present",
     description:
-      "4+ years designing, developing, and deploying production websites, multi-location SEO architectures, and automated CRM lead engines for US home-service, consulting, and automotive businesses.",
+      "Production websites, SEO platforms and CRM lead systems for US businesses.",
     highlights: [
-      "Architected and launched 10+ production websites and multi-city local SEO platforms across construction, electrical, plumbing, roofing, and automotive verticals.",
-      "Engineered custom frontend components, structured JSON-LD schema, GA4 analytics tracking, and zero-downtime DNS/SSL migrations across Cloudflare and GoDaddy.",
-      "Built backend lead-routing webhooks, A2P 10DLC compliant opt-in systems, and automated SMS/email follow-up pipelines that convert web traffic into booked estimates.",
+      "Launched 10+ production websites and multi-city SEO platforms.",
+      "Built custom components, schema markup, GA4 tracking and zero-downtime DNS/SSL migrations.",
+      "Automated lead routing and SMS/email follow-ups that book estimates.",
     ],
   },
   {
@@ -265,11 +264,11 @@ export const experience = [
     company: "Profit Flow AI (Agency)",
     period: "2025 — Present",
     description:
-      "Built the AI and automation backbone behind client acquisition — helping the agency's clients fill their pipeline, onboard faster, and scale without adding headcount.",
+      "Built the AI and automation behind the agency's client acquisition.",
     highlights: [
-      "Built AI-powered outreach systems that message 100–500 prospects at once with business-specific messaging, generating response rates up to 30% and keeping pipelines consistently full.",
-      "Engineered an AI website generator that turns a business name into a live, professional site in under 40 seconds — cutting typical launch time from weeks to seconds.",
-      "Delivered end-to-end, hands-off systems for acquisition, nurturing, and fulfillment that cut operational workload while keeping every client experience personal.",
+      "AI outreach to 100–500 prospects at once, with response rates up to 30%.",
+      "AI website generator that builds a live site in under 40 seconds.",
+      "Hands-off systems for acquisition, nurturing and fulfillment.",
     ],
   },
   {
@@ -277,11 +276,11 @@ export const experience = [
     company: "Freelance — Client-Based",
     period: "2022 — 2025",
     description:
-      "Partnered directly with business owners to build high-converting websites, sales funnels, and back-office CRM workflows — turning slow, manual operations into fast, automated growth systems.",
+      "Websites, sales funnels and CRM workflows built directly with business owners.",
     highlights: [
-      "Redesigned an e-commerce funnel around a streamlined checkout flow, lifting completed purchases by 30% and cutting cart abandonment.",
-      "Automated order confirmations, shipping updates, and inventory alerts, cutting manual processing time by 55% and virtually eliminating fulfillment errors.",
-      "Connected CRM and support tools so customer inquiries and claims resolved 40% faster — boosting client satisfaction and repeat business.",
+      "Redesigned an e-commerce checkout, lifting completed purchases by 30%.",
+      "Cut manual processing time by 55% with automated order updates and alerts.",
+      "Resolved customer inquiries and claims 40% faster with connected CRM tools.",
     ],
   },
 ];
@@ -294,7 +293,7 @@ export const certificates = [
     year: "2024",
     achievement: "Professional Development",
     description:
-      "Completed comprehensive training on managing and securing information in the modern digital landscape, focusing on data organization, cybersecurity principles, and effective technology utilization.",
+      "Training in data organization, cybersecurity basics and technology use.",
     image: certInfoManagementImg,
   },
   {
@@ -303,8 +302,7 @@ export const certificates = [
     date: "April 2025",
     year: "2025",
     achievement: "Academic Achievement",
-    description:
-      "Selected to represent the institution in the prestigious Research Festival, showcasing innovative research ideas and contributing to academic excellence through collaborative projects.",
+    description: "Represented my school at the Research Festival.",
     image: certResearchRepImg,
   },
   {
@@ -313,8 +311,7 @@ export const certificates = [
     date: "May 2025",
     year: "2025",
     achievement: "Academic Excellence",
-    description:
-      "Recognized as one of the top 10 research projects in the finals, demonstrating exceptional critical thinking, rigorous methodology, and impactful research findings.",
+    description: "Placed in the top 10 research projects in the finals.",
     image: certTop10Img,
   },
   {
@@ -323,8 +320,7 @@ export const certificates = [
     date: "May 2025",
     year: "2025",
     achievement: "Academic Excellence",
-    description:
-      "Achieved first place at the Research Festival, demonstrating outstanding research innovation, effective collaboration, and superior presentation skills among competing projects.",
+    description: "Won first place at the Research Festival.",
     image: certChampionImg,
   },
   {
@@ -333,8 +329,7 @@ export const certificates = [
     date: "June 2025",
     year: "2025",
     achievement: "Academic Milestone",
-    description:
-      "Awarded upon successful completion of all academic requirements, symbolizing dedication, perseverance, and outstanding academic achievement throughout the program.",
+    description: "Completed all academic requirements.",
     image: certGraduationImg,
   },
 ];
