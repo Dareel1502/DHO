@@ -250,7 +250,7 @@ export const experience = [
   {
     role: "Software Engineer & Web Developer",
     company: "Remote · Client & Agency Engineering",
-    period: "2022 — Present",
+
     description:
       "Production websites, SEO platforms and CRM lead systems for US businesses.",
     highlights: [
@@ -262,7 +262,7 @@ export const experience = [
   {
     role: "AI Automation & Funnel Specialist",
     company: "Profit Flow AI (Agency)",
-    period: "2025 — Present",
+
     description:
       "Built the AI and automation behind the agency's client acquisition.",
     highlights: [
@@ -274,7 +274,7 @@ export const experience = [
   {
     role: "GoHighLevel Funnel & Web Developer",
     company: "Freelance — Client-Based",
-    period: "2022 — 2025",
+
     description:
       "Websites, sales funnels and CRM workflows built directly with business owners.",
     highlights: [
