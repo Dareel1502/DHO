@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useReveal } from "../hooks/useReveal";
 import { projects } from "../content";
-import MobileAppShowcase from "./MobileAppShowcase";
+import AiSystemsShowcase from "./AiSystemsShowcase";
 
 /* Loads every image inside src/assets, including subfolders (Vite) */
 const assetImages = import.meta.glob("../assets/**/*.{webp,png,jpg,jpeg}", {
@@ -254,12 +254,12 @@ export default function Work() {
         </div>
       )}
 
-      {/* Native mobile app, separate from the website carousel and its filters */}
+      {/* AI-powered systems (mobile native app + web app), separate from the website carousel and its filters */}
       <div className="max-w-5xl mx-auto mt-20 pt-16 border-t border-line">
         <h2 className="font-display font-medium text-2xl sm:text-4xl text-text tracking-tight mb-10">
-          Native Mobile App
+          AI-Powered Systems
         </h2>
-        <MobileAppShowcase />
+        <AiSystemsShowcase />
       </div>
     </section>
   );
